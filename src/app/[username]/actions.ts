@@ -1,5 +1,13 @@
 "use server";
 import { createClient } from "@/lib/supabase/server";
+import { supabaseConfig } from "@/lib/supabase/config";
+import { BlockedHostError, safeFetchHtml } from "@/lib/server/safe-fetch";
+import {
+  MAX_ITEMS,
+  isUuid,
+  normalizeHttpUrl,
+  sanitizeBentoItem,
+} from "@/lib/bento/sanitize";
 import type { BentoItem } from "@/types/bento";
 import type { Json } from "@/types/database";
 
@@ -58,13 +66,13 @@ export async function updateProfileField(
 }
 
 // Profile Upload
-const bucket = "avatars";
-const prefix = "/storage/v1/object/public/avatars/";
+const AVATAR_BUCKET = "avatars";
+const BENTO_IMAGE_BUCKET = "bento-images";
 const MAX_URL_LENGTH = 500;
 
 // Bukan export: setiap export di file "use server" menjadi endpoint Server Action.
-function readStoragePath(url: string, userId: string) {
-  if (!url || url.length > MAX_URL_LENGTH) return null;
+function readStoragePath(url: string, userId: string, bucket: string) {
+  if (!url || url.length > 2048) return null;
 
   let parsed: URL;
   try {
@@ -73,6 +81,9 @@ function readStoragePath(url: string, userId: string) {
     return null;
   }
 
+  if (parsed.origin !== new URL(supabaseConfig().url).origin) return null;
+
+  const prefix = `/storage/v1/object/public/${bucket}/`;
   if (!parsed.pathname.startsWith(prefix)) return null;
 
   let path: string;
@@ -135,11 +146,15 @@ export async function updateAvatarUrl(
   if (updated.length === 0)
     return { ok: false, error: "Tidak ada baris yang berubah" };
 
-  const oldPath = readStoragePath(current.avatar_url ?? "", user.id);
-  const newPath = readStoragePath(value, user.id);
+  const oldPath = readStoragePath(
+    current.avatar_url ?? "",
+    user.id,
+    AVATAR_BUCKET,
+  );
+  const newPath = readStoragePath(value, user.id, AVATAR_BUCKET);
   if (oldPath !== null && oldPath !== newPath) {
     const { error: removeError } = await supabase.storage
-      .from(bucket)
+      .from(AVATAR_BUCKET)
       .remove([oldPath]);
     // Profil sudah tersimpan; file yatim cukup dicatat, jangan menggagalkan simpan.
     if (removeError)
@@ -154,22 +169,6 @@ export interface LinkMetadataResult {
   title: string;
   description: string;
   faviconUrl: string;
-}
-
-function isBlockedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (
-    lower === "localhost" ||
-    lower === "0.0.0.0" ||
-    lower === "::1" ||
-    lower === "[::1]" ||
-    lower.endsWith(".local")
-  ) {
-    return true;
-  }
-  return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-    lower,
-  );
 }
 
 function readMetaContent(html: string, attrValue: string): string {
@@ -203,72 +202,69 @@ function readIconHref(html: string): string {
   return "";
 }
 
+
+type LinkMetadataResponse =
+  | { ok: true; data: LinkMetadataResult }
+  | { ok: false; error: string };
+
 export async function fetchLinkMetadata(
   rawUrl: string,
-): Promise<{ ok: true; data: LinkMetadataResult } | { ok: false; error: string }> {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) {
+): Promise<LinkMetadataResponse> {
+  // Setiap Server Action adalah endpoint publik: tanpa cek ini siapa pun
+  // bisa memakai server sebagai proxy fetch.
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Kamu harus login." };
+
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
     return { ok: false, error: "URL tidak boleh kosong." };
   }
 
-  const normalized = /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(normalized);
-  } catch {
+  const normalized = normalizeHttpUrl(rawUrl);
+  if (!normalized) {
     return { ok: false, error: "Format URL tidak valid." };
   }
+  const parsed = new URL(normalized);
 
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { ok: false, error: "Hanya URL http/https yang didukung." };
-  }
-  if (isBlockedHost(parsed.hostname)) {
-    return { ok: false, error: "Host lokal/privat tidak diizinkan." };
-  }
-
-  const fallbackTitle = parsed.hostname.replace(/^www\./, "");
-  const fallbackFavicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+  const fallback: LinkMetadataResponse = {
+    ok: true,
+    data: {
+      url: parsed.toString(),
+      title: parsed.hostname.replace(/^www\./, ""),
+      description: "",
+      faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`,
+    },
+  };
 
   try {
-    const res = await fetch(parsed.toString(), {
-      signal: AbortSignal.timeout(4000),
-      headers: {
-        "user-agent": "Mozilla/5.0 (compatible; BentoBot/1.0)",
-        accept: "text/html,application/xhtml+xml",
-      },
-    });
+    // safeFetchHtml memvalidasi IP pada saat connect, mengikuti redirect
+    // secara manual (tiap hop dicek ulang), dan membatasi ukuran body.
+    const res = await safeFetchHtml(parsed);
+    if (!res.ok) return fallback;
 
-    if (!res.ok) {
-      return {
-        ok: true,
-        data: {
-          url: parsed.toString(),
-          title: fallbackTitle,
-          description: "",
-          faviconUrl: fallbackFavicon,
-        },
-      };
-    }
-
-    const html = (await res.text()).slice(0, 100_000);
+    const html = res.html.slice(0, 100_000);
     const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-    const ogTitle = readMetaContent(html, "og:title");
-    const rawTitle = ogTitle || titleMatch?.[1]?.trim() || fallbackTitle;
+    const rawTitle =
+      readMetaContent(html, "og:title") ||
+      titleMatch?.[1]?.trim() ||
+      fallback.data.title;
 
     const description =
       readMetaContent(html, "og:description") ||
       readMetaContent(html, "description");
 
+    let faviconUrl = fallback.data.faviconUrl;
     const iconHref = readIconHref(html);
-    let faviconUrl = fallbackFavicon;
     if (iconHref) {
       try {
-        faviconUrl = new URL(iconHref, parsed.origin).toString();
+        const icon = new URL(iconHref, res.finalUrl);
+        if (icon.protocol === "https:" || icon.protocol === "http:") {
+          faviconUrl = icon.toString();
+        }
       } catch {
-        faviconUrl = fallbackFavicon;
+        // pakai fallback
       }
     }
 
@@ -281,25 +277,48 @@ export async function fetchLinkMetadata(
         faviconUrl,
       },
     };
-  } catch {
-    return {
-      ok: true,
-      data: {
-        url: parsed.toString(),
-        title: fallbackTitle,
-        description: "",
-        faviconUrl: fallbackFavicon,
-      },
-    };
+  } catch (err) {
+    if (err instanceof BlockedHostError) {
+      return { ok: false, error: "Host lokal/privat tidak diizinkan." };
+    }
+    return fallback;
   }
 }
 
-const VALID_TYPES = new Set(["social", "text", "image"]);
+function imageUrlOf(content: Json): string {
+  if (typeof content !== "object" || content === null || Array.isArray(content))
+    return "";
+  const url = content.image_url;
+  return typeof url === "string" ? url : "";
+}
 
 export async function syncBentoItems(
   items: BentoItem[],
   deletedIds: string[],
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  // Payload datang dari client: perlakukan sebagai tak tepercaya.
+  if (!Array.isArray(items) || !Array.isArray(deletedIds)) {
+    return { ok: false, error: "Data tidak valid." };
+  }
+  if (items.length > MAX_ITEMS) {
+    return { ok: false, error: `Maksimal ${MAX_ITEMS} kartu.` };
+  }
+  if (deletedIds.length > 500 || !deletedIds.every(isUuid)) {
+    return { ok: false, error: "Data tidak valid." };
+  }
+
+  const clean: BentoItem[] = [];
+  for (const raw of items) {
+    const item = sanitizeBentoItem(raw);
+    if (!item) return { ok: false, error: "Ada kartu dengan data tidak valid." };
+    clean.push(item);
+  }
+  const keptIds = new Set(clean.map((i) => i.id));
+  if (keptIds.size !== clean.length) {
+    return { ok: false, error: "Data tidak valid." };
+  }
+  const idsToDelete = deletedIds.filter((id) => !keptIds.has(id));
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -309,12 +328,22 @@ export async function syncBentoItems(
     return { ok: false, error: "Kamu harus login untuk menyimpan perubahan." };
   }
 
-  if (deletedIds.length > 0) {
+  // Snapshot URL gambar sebelum menulis, untuk membersihkan file yatim nanti.
+  const { data: existingImages, error: readError } = await supabase
+    .from("bento_items")
+    .select("id, content")
+    .eq("user_id", user.id)
+    .eq("type", "image");
+  if (readError) {
+    console.error("syncBentoItems image snapshot failed:", readError);
+  }
+
+  if (idsToDelete.length > 0) {
     const { error: deleteError } = await supabase
       .from("bento_items")
       .delete()
       .eq("user_id", user.id)
-      .in("id", deletedIds);
+      .in("id", idsToDelete);
 
     if (deleteError) {
       console.error("syncBentoItems delete failed:", deleteError);
@@ -322,24 +351,16 @@ export async function syncBentoItems(
     }
   }
 
-  if (items.length > 0) {
-    const rows = items.map((item, idx) => {
-      if (!VALID_TYPES.has(item.type)) {
-        throw new Error(`Invalid bento item type: ${item.type}`);
-      }
-      const colSpan = item.col_span === 2 ? 2 : 1;
-      const rowSpan = item.row_span === 2 ? 2 : 1;
-
-      return {
-        id: item.id,
-        user_id: user.id,
-        type: item.type,
-        position_order: idx,
-        col_span: colSpan,
-        row_span: rowSpan,
-        content: item.content as unknown as Json,
-      };
-    });
+  if (clean.length > 0) {
+    const rows = clean.map((item, idx) => ({
+      id: item.id,
+      user_id: user.id,
+      type: item.type,
+      position_order: idx,
+      col_span: item.col_span,
+      row_span: item.row_span,
+      content: item.content as unknown as Json,
+    }));
 
     const { error: upsertError } = await supabase
       .from("bento_items")
@@ -351,5 +372,52 @@ export async function syncBentoItems(
     }
   }
 
+  if (existingImages && existingImages.length > 0) {
+    await removeOrphanedBentoImages(
+      supabase,
+      user.id,
+      existingImages,
+      clean,
+      new Set([...keptIds, ...idsToDelete]),
+    );
+  }
+
   return { ok: true };
+}
+
+async function removeOrphanedBentoImages(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  before: Array<{ id: string; content: Json }>,
+  after: BentoItem[],
+  touchedIds: Set<string>,
+) {
+  const pathOf = (url: string) =>
+    readStoragePath(url, userId, BENTO_IMAGE_BUCKET);
+
+  const referenced = new Set<string>();
+  for (const item of after) {
+    if (item.type !== "image") continue;
+    const path = pathOf(item.content.image_url);
+    if (path) referenced.add(path);
+  }
+  // Baris yang tidak ikut payload ini tetap ada di DB: gambarnya masih dipakai.
+  for (const row of before) {
+    if (touchedIds.has(row.id)) continue;
+    const path = pathOf(imageUrlOf(row.content));
+    if (path) referenced.add(path);
+  }
+
+  const orphans = new Set<string>();
+  for (const row of before) {
+    const path = pathOf(imageUrlOf(row.content));
+    if (path && !referenced.has(path)) orphans.add(path);
+  }
+  if (orphans.size === 0) return;
+
+  const { error } = await supabase.storage
+    .from(BENTO_IMAGE_BUCKET)
+    .remove([...orphans]);
+  // Data kartu sudah tersimpan; file yatim cukup dicatat.
+  if (error) console.error("syncBentoItems orphan cleanup failed:", error);
 }

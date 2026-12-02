@@ -10,43 +10,47 @@ export type SaveStatus = "idle" | "dirty" | "saving" | "saved" | "error";
 const AUTOSAVE_DELAY_MS = 2500;
 
 export function useBentoAutosave(enabled: boolean): SaveStatus {
-  const items = useBentoStore((state) => state.items);
-  const deletedIds = useBentoStore((state) => state.deletedIds);
   const isDirty = useBentoStore((state) => state.isDirty);
+  const revision = useBentoStore((state) => state.revision);
   const markSaved = useBentoStore((state) => state.markSaved);
 
-  const [asyncStatus, setAsyncStatus] = useState<"idle" | "saving" | "error">(
-    "idle",
-  );
-  const savingRef = useRef(false);
+  const [phase, setPhase] = useState<"idle" | "saving" | "error">("idle");
+  // Revisi yang terakhir gagal disimpan: jangan retry otomatis sampai ada edit baru.
+  const failedRevisionRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!enabled || !isDirty) return;
+    // Saat menyimpan tidak ada timer baru. Begitu phase kembali ke idle, effect
+    // ini jalan lagi dan menjadwalkan simpan untuk edit yang masuk selama itu.
+    if (!enabled || !isDirty || phase === "saving") return;
+    if (phase === "error" && failedRevisionRef.current === revision) return;
 
     const timer = setTimeout(async () => {
-      if (savingRef.current) return;
-      savingRef.current = true;
-      setAsyncStatus("saving");
+      // Snapshot terbaru, bukan nilai closure dari render sebelumnya.
+      const snapshot = useBentoStore.getState();
+      const sentRevision = snapshot.revision;
+      const sentDeletedIds = snapshot.deletedIds;
+      setPhase("saving");
 
       try {
-        const res = await syncBentoItems(items, deletedIds);
+        const res = await syncBentoItems(snapshot.items, sentDeletedIds);
         if (res.ok) {
-          markSaved();
-          setAsyncStatus("idle");
+          markSaved(sentRevision, sentDeletedIds);
+          failedRevisionRef.current = null;
+          setPhase("idle");
         } else {
-          setAsyncStatus("error");
+          failedRevisionRef.current = sentRevision;
+          setPhase("error");
           toast.error(res.error);
         }
       } catch {
-        setAsyncStatus("error");
+        failedRevisionRef.current = sentRevision;
+        setPhase("error");
         toast.error("Gagal menyimpan perubahan ke server.");
-      } finally {
-        savingRef.current = false;
       }
     }, AUTOSAVE_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [enabled, isDirty, items, deletedIds, markSaved]);
+  }, [enabled, isDirty, revision, phase, markSaved]);
 
   useEffect(() => {
     if (!enabled || !isDirty) return;
@@ -60,8 +64,8 @@ export function useBentoAutosave(enabled: boolean): SaveStatus {
   }, [enabled, isDirty]);
 
   if (!enabled) return "idle";
-  if (asyncStatus === "saving") return "saving";
-  if (asyncStatus === "error" && isDirty) return "error";
+  if (phase === "saving") return "saving";
+  if (phase === "error" && isDirty) return "error";
   if (isDirty) return "dirty";
   return "saved";
 }
