@@ -200,7 +200,7 @@ export function SocialCard({
 
   if (isOwner && isEditing) {
     return (
-      <div className="flex h-full flex-col justify-between gap-2 p-3.5">
+      <div className="flex h-full flex-col justify-between gap-2 overflow-hidden rounded-2xl p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             Edit Link
@@ -312,7 +312,7 @@ export function SocialCard({
   return (
     <div
       className={cn(
-        "relative h-full w-full p-4 transition-colors",
+        "relative h-full w-full overflow-hidden rounded-2xl p-4 transition-colors",
         sizeKey === "2x2" && meta.softBgClass,
       )}
     >

@@ -3,18 +3,17 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImageContent } from "@/types/bento";
+import {
+  IMAGE_ACCEPT_ATTR,
+  MAX_IMAGE_BYTES,
+  SUPPORTED_IMAGE_FORMATS_LABEL,
+  resolveImageUploadMeta,
+} from "@/lib/bento/image-upload";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useBentoStore } from "@/stores/bento-stores";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Image01Icon } from "@hugeicons/core-free-icons";
-
-const MAX_BYTES = 2 * 1024 * 1024;
-const ALLOWED_MIME: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-};
 
 interface ImageCardProps {
   itemId: string;
@@ -44,12 +43,12 @@ export function ImageCard({
     e.target.value = "";
     if (!file) return;
 
-    const ext = ALLOWED_MIME[file.type];
-    if (!ext) {
-      toast.error("Format gambar harus PNG, JPG, atau WebP.");
+    const meta = resolveImageUploadMeta(file);
+    if (!meta) {
+      toast.error(`Format gambar harus ${SUPPORTED_IMAGE_FORMATS_LABEL}.`);
       return;
     }
-    if (file.size > MAX_BYTES) {
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Ukuran gambar maksimal 2 MB.");
       return;
     }
@@ -57,10 +56,10 @@ export function ImageCard({
     setUploading(true);
     try {
       const supabase = createClient();
-      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const path = `${userId}/${crypto.randomUUID()}.${meta.ext}`;
       const { error: uploadError } = await supabase.storage
         .from("bento-images")
-        .upload(path, file, { upsert: false });
+        .upload(path, file, { upsert: false, contentType: meta.contentType });
 
       if (uploadError) {
         toast.error(uploadError.message);
@@ -81,12 +80,12 @@ export function ImageCard({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-muted/40">
+    <div className="relative h-full w-full overflow-hidden rounded-2xl bg-muted/40">
       {isOwner ? (
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept={IMAGE_ACCEPT_ATTR}
           onChange={handleFileSelect}
           className="hidden"
         />

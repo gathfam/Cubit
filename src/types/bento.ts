@@ -26,10 +26,13 @@ export interface SocialContent extends GridPosition {
   favicon_url?: string;
 }
 
+export type TextAlign = 'left' | 'center' | 'right';
+
 export interface TextContent extends GridPosition {
   title: string;
   body: string;
   bg_color?: string;
+  text_align?: TextAlign;
 }
 
 export interface ImageContent extends GridPosition {

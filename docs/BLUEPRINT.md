@@ -101,10 +101,10 @@ export type BentoItem = {
 > Catatan naratif, konsep, dan alasan tiap keputusan ada di [`SESSION-LOG.md`](./SESSION-LOG.md).
 
 ### Status ringkas
-- **Fase aktif:** Fase 2 (Bento Grid Engine)
-- **Update terakhir (2026-11-26):** `useBentoStore`, `BentoGrid`, `BentoCardWrapper` (resize + hapus + animasi GSAP `Flip` *bouncy*), `SocialCard`, dan perbaikan bug prerender `Date.now()` (`await connection()` di `server.ts`). Detail naratif + alasan keputusan ada di [`docs/SESSION-LOG.md`](./docs/SESSION-LOG.md).
+- **Fase aktif:** Fase 4 (Polish & Landing Page — Fase 2 & Fase 3 selesai)
+- **Update terakhir (2026-12-03):** Menuntaskan Fase 2 & Fase 3 (2D grid placement engine + physical snapping, GSAP pinch/Flip/bubble-pop animations, cross-browser `readGridMetrics`, `BottomDock` + debounced auto-save + preview desktop/mobile/visitor, `SocialCard` metadata & favicon, `ImageCard` multi-format, `TextCard` tipografi adaptif + text alignment + floating toolbar atas, serta `AvatarEditor` radial popup + transisi URL + dialog konfirmasi). Detail tabel lengkap ada di [`docs/SESSION-LOG.md`](./SESSION-LOG.md).
 - **Blocker:** tidak ada.
-- **Berikutnya:** buat widget `TextCard` (dengan *inline editing*) dan `ImageCard` (upload ke bucket `bento-images`), lalu sambungkan `@dnd-kit` untuk Drag-and-Drop.
+- **Berikutnya:** implementasi Landing Page (`docs/plans/05-landing-page.md`), `PinchCursor` (`docs/plans/07-pinch-motion-custom-cursor.md`), serta fitur Fase 4 (widget tambahan, tema dark/light per profil, analytics).
 
 ### Fase 1: Foundation & Profile
 - [x] Inisialisasi Next.js (App Router, TS, Turbopack) + Tailwind CSS v4 + `shadcn/ui`
@@ -135,16 +135,16 @@ export type BentoItem = {
 
 ### Fase 2: Bento Grid Engine (MVP)
 - [x] `BentoCardWrapper` (ukuran 1x1/2x1/1x2/2x2, hapus & resize + animasi GSAP `Flip`, *local state* Zustand)
-- [ ] Drag-and-Drop urutan posisi kartu
+- [x] Drag-and-Drop urutan posisi kartu
 - [x] Widget `SocialCard`
-- [ ] Widget `TextCard`
-- [ ] Widget `ImageCard` (upload ke Supabase Storage + caption)
+- [x] Widget `TextCard`
+- [x] Widget `ImageCard` (upload ke Supabase Storage + caption)
 
 ### Fase 3: Auto-Save & Public View
-- [ ] Debounced Batch Save (idle 2.5s)
-- [ ] Public Read-Only `/[username]` (SSR)
-- [ ] Toggle Desktop vs Mobile Preview
-- [ ] Dynamic OpenGraph Meta Tags
+- [x] Debounced Batch Save (idle 2.5s)
+- [x] Public Read-Only `/[username]` (SSR)
+- [x] Toggle Desktop vs Mobile Preview
+- [x] Dynamic OpenGraph Meta Tags
 
 ### Fase 4: Polish (Post-MVP)
 - [ ] Widget tambahan (Spotify / Map / GitHub Contributions)
@@ -172,7 +172,7 @@ export type BentoItem = {
   - Route segment `runtime = 'edge'` dilarang. Data fetch defaultnya dinamis; cache opt-in via `use cache`.
 - **PENTING soal GRANT (proyek ini masih perilaku LAMA):** tabel baru di `public` otomatis dapat SEMUA privilege untuk `anon`/`authenticated` (SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER). Perintah `GRANT` hanya menambah, tidak pernah mengurangi. Jadi `REVOKE ALL` WAJIB ditulis lebih dulu sebelum `GRANT`, kalau tidak `anon` tetap punya TRUNCATE — dan TRUNCATE tidak dilindungi RLS sama sekali. Lihat baris 150-159 di `supabase/migrations/20261021000000_init_schema.sql`.
   - Enforcement "tabel tidak auto-expose" jatuh 2026-10-30; proyek ini dibuat sebelum tanggal itu, jadi masih dapat grant lebar.
-- **Validasi terakhir (2026-10-25):** `pnpm exec tsc --noEmit` dan `pnpm lint` hijau. Sudah diverifikasi lewat file uji sementara bahwa Supabase menolak `avatar_url: 123`, tetapi tidak menolak `.update("avatar_url")`.
+- **Validasi terakhir (2026-12-03):** `pnpm exec tsc --noEmit` dan `pnpm lint` hijau (0 error, 0 warning). Sudah diverifikasi juga pada 2026-10-25 lewat file uji sementara bahwa Supabase menolak `avatar_url: 123`, tetapi tidak menolak `.update("avatar_url")`.
 - **Cara membedakan ditolak oleh grant vs oleh RLS** (berguna saat debugging):
   - `permission denied for table X` + `42501` → grant belum ada. Cek grant dulu, jangan langsung ubah policy.
   - `new row violates row-level security policy` + `42501` → grant ada, policy yang menahan.

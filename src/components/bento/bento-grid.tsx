@@ -44,8 +44,118 @@ interface BentoGridProps {
 }
 
 const PALETTE_GHOST_ID = "__palette-ghost__";
-const GRID_GAP_PX = 12;
-const GRID_ROW_HEIGHT_PX = 120;
+const DEFAULT_ROW_HEIGHT_PX = 120;
+
+interface GridMetrics {
+  padLeft: number;
+  padTop: number;
+  borderLeft: number;
+  borderTop: number;
+  colGap: number;
+  rowGap: number;
+  cellWidth: number;
+  rowHeight: number;
+  getCellX: (colIndex: number) => number;
+  getCellY: (rowIndex: number) => number;
+  getSpanWidth: (colIndex: number, spanCol: number) => number;
+  getSpanHeight: (rowIndex: number, spanRow: number) => number;
+}
+
+/** Reads resolved CSS Grid pixel dimensions so drag overlays and drop marks match any browser font/zoom scale. */
+function readGridMetrics(gridEl: HTMLElement, cols: number): GridMetrics {
+  const cs = getComputedStyle(gridEl);
+  const padLeft = parseFloat(cs.paddingLeft) || 0;
+  const padRight = parseFloat(cs.paddingRight) || 0;
+  const padTop = parseFloat(cs.paddingTop) || 0;
+  const borderLeft = parseFloat(cs.borderLeftWidth) || 0;
+  const borderTop = parseFloat(cs.borderTopWidth) || 0;
+
+  const colGap = parseFloat(cs.columnGap);
+  const resolvedColGap = Number.isFinite(colGap) ? colGap : 0;
+  const rowGap = parseFloat(cs.rowGap);
+  const resolvedRowGap = Number.isFinite(rowGap) ? rowGap : 0;
+
+  const parsedColTracks = cs.gridTemplateColumns
+    .trim()
+    .split(/\s+/)
+    .map((v) => parseFloat(v))
+    .filter((n) => Number.isFinite(n) && n > 0);
+
+  const innerWidth = Math.max(0, gridEl.clientWidth - padLeft - padRight);
+  const fallbackCellWidth =
+    cols > 0
+      ? Math.max(1, (innerWidth - resolvedColGap * Math.max(0, cols - 1)) / cols)
+      : 160;
+  const colTracks =
+    parsedColTracks.length === cols ? parsedColTracks : [];
+  const cellWidth =
+    colTracks.length > 0
+      ? colTracks.reduce((sum, w) => sum + w, 0) / colTracks.length
+      : fallbackCellWidth;
+
+  const autoRow = parseFloat(cs.gridAutoRows);
+  const fallbackRowHeight =
+    Number.isFinite(autoRow) && autoRow > 0 ? autoRow : DEFAULT_ROW_HEIGHT_PX;
+
+  const rowTracks = cs.gridTemplateRows
+    .trim()
+    .split(/\s+/)
+    .map((v) => parseFloat(v))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const rowHeight = rowTracks.length > 0 ? rowTracks[0] : fallbackRowHeight;
+
+  const colWidthAt = (idx: number) =>
+    idx >= 0 && idx < colTracks.length ? colTracks[idx] : cellWidth;
+  const rowHeightAt = (idx: number) =>
+    idx >= 0 && idx < rowTracks.length ? rowTracks[idx] : rowHeight;
+
+  const getCellX = (colIndex: number) => {
+    let x = padLeft;
+    for (let i = 0; i < colIndex; i++) {
+      x += colWidthAt(i) + resolvedColGap;
+    }
+    return x;
+  };
+
+  const getCellY = (rowIndex: number) => {
+    let y = padTop;
+    for (let i = 0; i < rowIndex; i++) {
+      y += rowHeightAt(i) + resolvedRowGap;
+    }
+    return y;
+  };
+
+  const getSpanWidth = (colIndex: number, spanCol: number) => {
+    let width = Math.max(0, spanCol - 1) * resolvedColGap;
+    for (let i = 0; i < spanCol; i++) {
+      width += colWidthAt(colIndex + i);
+    }
+    return width;
+  };
+
+  const getSpanHeight = (rowIndex: number, spanRow: number) => {
+    let height = Math.max(0, spanRow - 1) * resolvedRowGap;
+    for (let i = 0; i < spanRow; i++) {
+      height += rowHeightAt(rowIndex + i);
+    }
+    return height;
+  };
+
+  return {
+    padLeft,
+    padTop,
+    borderLeft,
+    borderTop,
+    colGap: resolvedColGap,
+    rowGap: resolvedRowGap,
+    cellWidth,
+    rowHeight,
+    getCellX,
+    getCellY,
+    getSpanWidth,
+    getSpanHeight,
+  };
+}
 
 function createPalettePreviewItem(
   type: BentoItemType,
@@ -107,10 +217,10 @@ function PinchedDragCard({
 
       gsap.fromTo(
         cardRef.current,
-        { scaleX: 0.82, scaleY: 0.88, rotate: -4 },
+        { scaleX: 0.86, scaleY: 0.9, rotate: -4 },
         {
-          scaleX: 1.05,
-          scaleY: 1.05,
+          scaleX: 1.02,
+          scaleY: 1.02,
           rotate: 2,
           duration: 0.65,
           ease: "elastic.out(1.2, 0.38)",
@@ -130,9 +240,9 @@ function PinchedDragCard({
 
       gsap.fromTo(
         cardRef.current,
-        { scale: 0.94 },
+        { scale: 0.95 },
         {
-          scale: 1.05,
+          scale: 1.02,
           duration: 0.38,
           ease: "elastic.out(1, 0.45)",
           overwrite: "auto",
@@ -351,19 +461,21 @@ export default function BentoGrid({
     if (!gridEl) return null;
 
     const rect = gridEl.getBoundingClientRect();
-    const cellWidth = (rect.width - GRID_GAP_PX * (cols - 1)) / cols;
-    const stepX = cellWidth + GRID_GAP_PX;
-    const stepY = GRID_ROW_HEIGHT_PX + GRID_GAP_PX;
+    const metrics = readGridMetrics(gridEl, cols);
+    const stepX = metrics.cellWidth + metrics.colGap;
+    const stepY = metrics.rowHeight + metrics.rowGap;
+    const originX = rect.left + metrics.borderLeft + metrics.padLeft;
+    const originY = rect.top + metrics.borderTop + metrics.padTop;
 
-    const cursorCol = Math.floor((pointerX - rect.left) / stepX);
-    const cursorRow = Math.floor((pointerY - rect.top) / stepY);
+    const cursorCol = Math.floor((pointerX - originX) / stepX);
+    const cursorRow = Math.floor((pointerY - originY) / stepY);
 
     const idealX = isFromPalette
-      ? (pointerX - rect.left) / stepX - 0.5
-      : (pointerX - grabOffsetRef.current.x - rect.left) / stepX;
+      ? (pointerX - originX) / stepX - 0.5
+      : (pointerX - grabOffsetRef.current.x - originX) / stepX;
     const idealY = isFromPalette
-      ? (pointerY - rect.top) / stepY - 0.5
-      : (pointerY - grabOffsetRef.current.y - rect.top) / stepY;
+      ? (pointerY - originY) / stepY - 0.5
+      : (pointerY - grabOffsetRef.current.y - originY) / stepY;
 
     const otherItems = (dragSnapshot ?? baseItems).filter(
       (i) => i.id !== excludeId,
@@ -410,14 +522,17 @@ export default function BentoGrid({
         h: i.row_span,
       }));
       const firstFree = findFirstFreeCell(placedRects, 1, 1, cols);
-      const gridRect = gridRef.current?.getBoundingClientRect();
-      const cellWidth = gridRect
-        ? (gridRect.width - GRID_GAP_PX * (cols - 1)) / cols
-        : 160;
+      const metrics = gridRef.current
+        ? readGridMetrics(gridRef.current, cols)
+        : null;
+      const cellWidth = metrics ? metrics.getSpanWidth(firstFree.x, 1) : 160;
+      const cellHeight = metrics
+        ? metrics.getSpanHeight(firstFree.y, 1)
+        : DEFAULT_ROW_HEIGHT_PX;
       grabOffsetRef.current = { x: 0, y: 0 };
       setActivePaletteType(type);
       setActiveCardId(null);
-      setActiveCardRect({ width: cellWidth, height: GRID_ROW_HEIGHT_PX });
+      setActiveCardRect({ width: cellWidth, height: cellHeight });
       setHoverTarget(firstFree);
       lastCellKeyRef.current = `${firstFree.x},${firstFree.y}`;
       return;
@@ -431,19 +546,24 @@ export default function BentoGrid({
     const domRect = cardEl?.getBoundingClientRect() ?? null;
     const initialRect = domRect ?? event.active.rect.current.initial;
 
-    const gridRect = gridRef.current?.getBoundingClientRect();
+    const metrics = gridRef.current
+      ? readGridMetrics(gridRef.current, cols)
+      : null;
     const colSpan = card?.col_span ?? 1;
     const rowSpan = card?.row_span ?? 1;
-    const expectedWidth = gridRect
-      ? ((gridRect.width - GRID_GAP_PX * (cols - 1)) / cols) * colSpan +
-        GRID_GAP_PX * (colSpan - 1)
+    const gridX = card?.content.grid_x ?? 0;
+    const gridY = card?.content.grid_y ?? 0;
+    const expectedWidth = metrics
+      ? metrics.getSpanWidth(gridX, colSpan)
       : 160;
-    const expectedHeight =
-      GRID_ROW_HEIGHT_PX * rowSpan + GRID_GAP_PX * (rowSpan - 1);
+    const expectedHeight = metrics
+      ? metrics.getSpanHeight(gridY, rowSpan)
+      : DEFAULT_ROW_HEIGHT_PX * rowSpan;
 
     const measuredWidth =
       domRect && domRect.width > 0 ? domRect.width : expectedWidth;
-    const measuredHeight = Math.max(domRect?.height ?? 0, expectedHeight);
+    const measuredHeight =
+      domRect && domRect.height > 0 ? domRect.height : expectedHeight;
 
     if (coords && initialRect) {
       grabOffsetRef.current = {
@@ -468,7 +588,10 @@ export default function BentoGrid({
   function handleDragMove(event: DragMoveEvent) {
     if (!activatorCoordsRef.current) return;
 
-    if (event.over?.id === DOCK_CANCEL_DROPZONE_ID) {
+    const data = event.active.data.current;
+    const isFromPalette = Boolean(data?.fromPalette);
+
+    if (isFromPalette && event.over?.id === DOCK_CANCEL_DROPZONE_ID) {
       if (lastCellKeyRef.current !== "cancel") {
         captureFlipSnapshot();
         lastCellKeyRef.current = "cancel";
@@ -477,8 +600,6 @@ export default function BentoGrid({
       return;
     }
 
-    const data = event.active.data.current;
-    const isFromPalette = Boolean(data?.fromPalette);
     const pointerX = activatorCoordsRef.current.x + event.delta.x;
     const pointerY = activatorCoordsRef.current.y + event.delta.y;
 
@@ -529,7 +650,8 @@ export default function BentoGrid({
 
     clearDragState();
 
-    if (event.over?.id === DOCK_CANCEL_DROPZONE_ID || !target) return;
+    if ((paletteType && event.over?.id === DOCK_CANCEL_DROPZONE_ID) || !target)
+      return;
 
     if (paletteType) {
       addItem(paletteType, profileId, target);
@@ -573,19 +695,11 @@ export default function BentoGrid({
         return;
       }
 
-      const cs = getComputedStyle(gridRef.current);
-      const padLeft = parseFloat(cs.paddingLeft) || 0;
-      const padRight = parseFloat(cs.paddingRight) || 0;
-      const padTop = parseFloat(cs.paddingTop) || 0;
-      const innerWidth = gridRef.current.clientWidth - padLeft - padRight;
-
-      const cellWidth = (innerWidth - GRID_GAP_PX * (cols - 1)) / cols;
-      const x = padLeft + hoverTarget.x * (cellWidth + GRID_GAP_PX);
-      const y = padTop + hoverTarget.y * (GRID_ROW_HEIGHT_PX + GRID_GAP_PX);
-      const width =
-        activeSpan.col * cellWidth + (activeSpan.col - 1) * GRID_GAP_PX;
-      const height =
-        activeSpan.row * GRID_ROW_HEIGHT_PX + (activeSpan.row - 1) * GRID_GAP_PX;
+      const metrics = readGridMetrics(gridRef.current, cols);
+      const x = metrics.getCellX(hoverTarget.x);
+      const y = metrics.getCellY(hoverTarget.y);
+      const width = metrics.getSpanWidth(hoverTarget.x, activeSpan.col);
+      const height = metrics.getSpanHeight(hoverTarget.y, activeSpan.row);
 
       const reduced = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
@@ -712,7 +826,7 @@ export default function BentoGrid({
       {gridElement}
       <BottomDock
         profileId={profileId}
-        isDragging={isAnyDragging}
+        isPaletteDragging={Boolean(activePaletteType)}
         saveStatus={saveStatus}
       />
       <DragOverlay
