@@ -70,7 +70,6 @@ export function TextCard({
                 title={preset.label}
                 onClick={() =>
                   updateItemContent(itemId, {
-                    ...content,
                     bg_color: preset.bgHex,
                   })
                 }
@@ -105,7 +104,6 @@ export function TextCard({
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) =>
               updateItemContent(itemId, {
-                ...content,
                 title: e.target.value,
               })
             }
@@ -122,7 +120,6 @@ export function TextCard({
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) =>
                 updateItemContent(itemId, {
-                  ...content,
                   body: e.target.value,
                 })
               }

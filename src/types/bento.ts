@@ -12,8 +12,12 @@ export type SocialPlatform =
   | 'custom';
 
 export interface GridPosition {
+  /** Layout desktop (4 kolom). */
   grid_x?: number;
   grid_y?: number;
+  /** Layout mobile (2 kolom). Kosong = mengikuti urutan desktop (auto-flow). */
+  mobile_grid_x?: number;
+  mobile_grid_y?: number;
 }
 
 export interface SocialContent extends GridPosition {

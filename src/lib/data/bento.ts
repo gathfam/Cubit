@@ -1,4 +1,5 @@
 import { BentoItem } from "@/types/bento";
+import { sanitizeBentoItem } from "@/lib/bento/sanitize";
 import { createClient } from "../supabase/server";
 
 export async function getBentoItems(userId: string): Promise<BentoItem[]> {
@@ -13,5 +14,14 @@ export async function getBentoItems(userId: string): Promise<BentoItem[]> {
     console.error("getBentoItems failed:", userId, error);
     throw new Error("Failed to fetch bento items", { cause: error });
   }
-  return data as unknown as BentoItem[];
+
+  // Baris lama/rusak tidak boleh membuat halaman publik crash: normalisasi,
+  // dan buang yang tidak bisa dipakai.
+  const items: BentoItem[] = [];
+  for (const row of data) {
+    const item = sanitizeBentoItem(row);
+    if (item) items.push(item);
+    else console.warn("getBentoItems dropped invalid row:", row.id);
+  }
+  return items;
 }

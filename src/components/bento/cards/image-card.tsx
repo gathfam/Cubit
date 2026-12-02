@@ -72,7 +72,6 @@ export function ImageCard({
       } = supabase.storage.from("bento-images").getPublicUrl(path);
 
       updateItemContent(itemId, {
-        ...content,
         image_url: publicUrl,
       });
     } finally {
@@ -158,7 +157,6 @@ export function ImageCard({
                     maxLength={80}
                     onChange={(e) =>
                       updateItemContent(itemId, {
-                        ...content,
                         caption: e.target.value,
                       })
                     }
@@ -184,7 +182,6 @@ export function ImageCard({
                   maxLength={120}
                   onChange={(e) =>
                     updateItemContent(itemId, {
-                      ...content,
                       caption: e.target.value,
                     })
                   }

@@ -12,3 +12,9 @@ export const TEXT_COLOR_PRESETS: readonly TextColorPreset[] = [
   { id: "sky", label: "Sky Mist", bgHex: "#EFF6FF" },
   { id: "rose", label: "Blush Rose", bgHex: "#FFF1F2" },
 ] as const;
+
+/** Lebar grid layout desktop (`grid_x/grid_y`). */
+export const LAYOUT_COLS = 4;
+
+/** Lebar grid layout mobile (`mobile_grid_x/mobile_grid_y`). */
+export const MOBILE_COLS = 2;
