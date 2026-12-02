@@ -501,3 +501,24 @@ dan memastikan data profil lama tidak terbawa saat berpindah antar `/[username]`
 ### Validasi
 
 - `pnpm exec tsc --noEmit` dan `pnpm lint` hijau (0 error).
+
+---
+
+## 2026-12-03 — Fase 2 & 3 Selesai + Polish Interaksi, Avatar, Gambar & `TextCard`
+
+### Ringkasan Sesi
+
+| Fitur / Topik | Perubahan & File Terkait | Konsep / Alasan |
+|---|---|---|
+| 2D Grid Engine, Drag-and-Drop & Animasi Pinch | `src/lib/bento/grid-engine.ts`, `src/stores/bento-stores.ts`, `src/components/bento/bento-grid.tsx` | Penempatan 2D berbasis koordinat fisik (`grid_x`, `grid_y`) dengan *physical snapping* (`findBestPhysicalPlacement`, `resolveGridPlacement`), animasi GSAP `Flip`, serta `PinchedDragCard` di `<DragOverlay>` agar kartu terangkat mengikuti kursor tanpa meregang. |
+| Metrik Grid Dinamis Lintas Browser | `src/components/bento/bento-grid.tsx` (`readGridMetrics`, `PinchedDragCard`) | Mengganti konstanta piksel hardcoded `120px`/`12px` dengan pembacaan metrik CSS Grid aktual via `getComputedStyle`, menghapus clamp ke atas `Math.max`, dan menurunkan skala *settled* pinch ke `1.02` agar ukuran overlay dan *drop mark* akurat di berbagai browser/zoom/skala font. |
+| Animasi *Bubble-Pop* Hapus Kartu | `src/components/bento/bento-card-wrapper.tsx` (`POP_PARTICLES`, `handleDelete`), `docs/plans/08-card-delete-pop-and-dock-drag-polish.md` | Timeline GSAP (`useGSAP`) dengan pembengkakan bodi kartu, *shockwave ring* (`[data-pop-ring]`), dan 10 droplet radial (`[data-pop-particle]`) sebelum `removeItem` dipanggil di `onComplete`, tetap menghormati `prefers-reduced-motion`. |
+| `BottomDock` Cancel Khusus Palet | `src/components/bento/bottom-dock.tsx` (`isPaletteDragging`), `src/components/bento/bento-grid.tsx` | Mengubah prop `isDragging` → `isPaletteDragging` dan menonaktifkan `useDroppable` (`disabled: !isPaletteDragging`) agar aksi cancel merah di dock hanya aktif saat menarik item baru dari palet, tidak mengganggu drag kartu *existing*. |
+| Radial Popup & Transisi URL `AvatarEditor` | `src/components/profile/avatar-editor.tsx` (`AVATAR_MENU_LAYOUT`, `closeMenu`, `closeUrlToMenu`, `confirmDiscardOpen`), `docs/plans/09-avatar-radial-popup-actions.md` | 2 tombol kipas radial (**Unggah foto**, **Pakai URL**) di sebelah kanan avatar dengan GSAP; saat **Pakai URL** diklik, tombol lama tertarik masuk dan field URL + tombol **Cancel** muncul di slot kanan yang sama (nol *layout shift*), tombol avatar dikunci saat mode URL, serta dialog konfirmasi *discard* hanya muncul jika input URL terisi. |
+| Perluasan Format Unggah Gambar | `src/lib/bento/image-upload.ts` (`resolveImageUploadMeta`), `src/components/profile/avatar-editor.tsx`, `src/components/bento/cards/image-card.tsx`, `docs/plans/10-image-formats-and-adaptive-text-card.md` | Mendukung `PNG, JPG, JPEG, JFIF, WebP, GIF, AVIF` lewat pemeriksaan MIME dan *fallback* ekstensi nama file ketika browser tidak mengirim `file.type`, serta menyertakan `contentType` eksplisit saat unggah ke Supabase Storage. |
+| Tipografi Adaptif, *Alignment* & *Floating Toolbar* `TextCard` | `src/types/bento.ts` (`TextAlign`), `src/components/bento/cards/text-card.tsx` (`SIZE_TYPOGRAPHY`, `getTitleOnlyClass`, `ALIGN_OPTIONS`), `src/components/bento/bento-card-wrapper.tsx`, `src/components/bento/cards/image-card.tsx`, `src/components/bento/cards/social-card.tsx`, `docs/plans/10-image-formats-and-adaptive-text-card.md`, `docs/plans/11-text-card-alignment.md` | Ukuran font adaptif sesuai kartu (`1×1`–`2×2`) dengan judul ekstra besar & tebal otomatis saat *title-only*, kontrol rata kiri/tengah/kanan (`text_align`) tersimpan ke JSONB, serta pemindahan `overflow-hidden` ke permukaan tiap kartu agar toolbar warna + *alignment* dapat mengambang rapi di tepi atas kartu tanpa terpotong border. |
+| Auto-Save, Preview Mode & SEO | `src/hooks/use-bento-autosave.ts`, `src/app/[username]/actions.ts` (`syncBentoItems`), `src/app/[username]/page.tsx` (`generateMetadata`), `src/components/bento/bottom-dock.tsx` | *Debounced batch save* (`useBentoAutosave`), toggle preview Desktop/Mobile & View Mode di `BottomDock`, serta *dynamic OpenGraph metadata* di profil publik `/[username]`. |
+
+### Validasi
+
+- `pnpm exec tsc --noEmit` dan `pnpm lint` hijau (exit code `0`, 0 error, 0 warning).

@@ -89,11 +89,11 @@ const SAVE_STATUS_UI: Record<
 
 export function BottomDock({
   profileId,
-  isDragging = false,
+  isPaletteDragging = false,
   saveStatus = "saved",
 }: {
   profileId: string;
-  isDragging?: boolean;
+  isPaletteDragging?: boolean;
   saveStatus?: SaveStatus;
 }) {
   const addItem = useBentoStore((state) => state.addItem);
@@ -107,6 +107,7 @@ export function BottomDock({
 
   const { setNodeRef: setCancelRef, isOver: isOverCancel } = useDroppable({
     id: DOCK_CANCEL_DROPZONE_ID,
+    disabled: !isPaletteDragging,
   });
 
   const previewOptions: Array<{
@@ -124,15 +125,15 @@ export function BottomDock({
       aria-label="Dock elemen playground"
       className={cn(
         "fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md transition-all",
-        isDragging &&
+        isPaletteDragging &&
           !isOverCancel &&
           "border-dashed border-destructive/60 bg-destructive/5",
-        isDragging &&
+        isPaletteDragging &&
           isOverCancel &&
           "scale-105 border-destructive bg-destructive/15 ring-2 ring-destructive/40",
       )}
     >
-      {isDragging ? (
+      {isPaletteDragging ? (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-full bg-background/95 px-5 text-xs font-medium text-destructive">
           {isOverCancel
             ? "Lepas di sini untuk membatalkan"
@@ -144,7 +145,7 @@ export function BottomDock({
         className={cn(
           "flex items-center gap-0.5 transition-opacity",
           isVisitorPreview && "pointer-events-none opacity-40",
-          isDragging && "invisible pointer-events-none",
+          isPaletteDragging && "invisible pointer-events-none",
         )}
       >
         {PALETTE_ITEMS.map((item) => (
@@ -159,14 +160,14 @@ export function BottomDock({
       </div>
 
       <div
-        className={cn("h-5 w-px bg-border", isDragging && "invisible")}
+        className={cn("h-5 w-px bg-border", isPaletteDragging && "invisible")}
         aria-hidden="true"
       />
 
       <div
         className={cn(
           "flex items-center gap-0.5",
-          isDragging && "invisible pointer-events-none",
+          isPaletteDragging && "invisible pointer-events-none",
         )}
       >
         <div className="hidden items-center gap-0.5 sm:flex">
@@ -222,7 +223,7 @@ export function BottomDock({
       <div
         className={cn(
           "hidden h-5 w-px bg-border sm:block",
-          isDragging && "invisible",
+          isPaletteDragging && "invisible",
         )}
         aria-hidden="true"
       />
@@ -231,7 +232,7 @@ export function BottomDock({
         className={cn(
           "whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium",
           statusUi.badgeClass,
-          isDragging && "invisible",
+          isPaletteDragging && "invisible",
         )}
       >
         {statusUi.label}
