@@ -18,3 +18,11 @@ This repo is an **Interactive Bento Portfolio Builder** (Bento.me-style).
 - **Before ending a session:** update the Progress Tracker there, and append a dated section to `docs/SESSION-LOG.md`.
 - **Setiap penambahan fitur baru:** buat *implementation plan* terlebih dahulu di `docs/plans/` sebelum menulis kode, dan dokumentasikan setiap perubahan/penambahan yang dilakukan (file, simbol, serta ringkasannya).
 - **Saat user bilang `"kita akhiri sesi"`:** perbarui Progress Tracker di `docs/BLUEPRINT.md` dan tulis ringkasan sesi ke `docs/SESSION-LOG.md` dengan format **tabel yang rapi** (berisi fitur/topik, perubahan & file terkait, serta konsep/alasan).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -93,10 +93,7 @@ export function ImageCard({
       ) : null}
 
       {!content.image_url ? (
-        <div
-          className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
           <HugeiconsIcon
             icon={Image01Icon}
             className="size-6 text-muted-foreground"
@@ -105,6 +102,7 @@ export function ImageCard({
             <button
               type="button"
               disabled={uploading}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => fileInputRef.current?.click()}
               className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
@@ -120,6 +118,10 @@ export function ImageCard({
           <img
             src={content.image_url}
             alt={content.alt_text || content.caption || "Gambar portofolio"}
+            draggable={false}
+            onDragStart={(e) => {
+              if (isOwner) e.preventDefault();
+            }}
             className="h-full w-full object-cover"
           />
 

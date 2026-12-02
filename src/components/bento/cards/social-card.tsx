@@ -58,7 +58,7 @@ const PLATFORM_META: Record<SocialPlatform, PlatformMeta> = {
     softBgClass: "bg-[#FF0000]/5",
   },
   custom: {
-    label: "Website",
+    label: "Link",
     icon: Link01Icon,
     badgeClass: "bg-muted text-foreground border",
     softBgClass: "bg-primary/5",
@@ -113,6 +113,7 @@ function LinkBadgeIcon({
         <img
           src={faviconUrl}
           alt=""
+          draggable={false}
           onError={() => setFailed(true)}
           className={cn("object-contain", iconClass)}
         />
@@ -202,7 +203,7 @@ export function SocialCard({
       <div className="flex h-full flex-col justify-between gap-2 p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
-            {isWebLink ? "Edit Tautan Web" : `Edit ${meta.label}`}
+            Edit Link
           </span>
           <button
             type="button"
@@ -333,6 +334,10 @@ export function SocialCard({
 
       <a
         href={content.url || "#"}
+        draggable={false}
+        onDragStart={(e) => {
+          if (isOwner) e.preventDefault();
+        }}
         target={content.url ? "_blank" : undefined}
         rel={content.url ? "noopener noreferrer" : undefined}
         className="flex h-full w-full flex-col justify-between"

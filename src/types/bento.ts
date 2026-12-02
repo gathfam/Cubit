@@ -11,7 +11,12 @@ export type SocialPlatform =
   | 'youtube'
   | 'custom';
 
-export interface SocialContent {
+export interface GridPosition {
+  grid_x?: number;
+  grid_y?: number;
+}
+
+export interface SocialContent extends GridPosition {
   platform: SocialPlatform;
   url: string;
   username: string;
@@ -21,13 +26,13 @@ export interface SocialContent {
   favicon_url?: string;
 }
 
-export interface TextContent {
+export interface TextContent extends GridPosition {
   title: string;
   body: string;
   bg_color?: string;
 }
 
-export interface ImageContent {
+export interface ImageContent extends GridPosition {
   image_url: string;
   caption?: string;
   alt_text?: string;

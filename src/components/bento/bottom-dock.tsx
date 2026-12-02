@@ -133,17 +133,18 @@ export function BottomDock({
       )}
     >
       {isDragging ? (
-        <span className="px-5 py-1.5 text-xs font-medium text-destructive">
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-full bg-background/95 px-5 text-xs font-medium text-destructive">
           {isOverCancel
             ? "Lepas di sini untuk membatalkan"
             : "Seret ke sini untuk membatalkan"}
-        </span>
-      ) : (
-        <>
+        </div>
+      ) : null}
+
       <div
         className={cn(
           "flex items-center gap-0.5 transition-opacity",
           isVisitorPreview && "pointer-events-none opacity-40",
+          isDragging && "invisible pointer-events-none",
         )}
       >
         {PALETTE_ITEMS.map((item) => (
@@ -157,9 +158,17 @@ export function BottomDock({
         ))}
       </div>
 
-      <div className="h-5 w-px bg-border" aria-hidden="true" />
+      <div
+        className={cn("h-5 w-px bg-border", isDragging && "invisible")}
+        aria-hidden="true"
+      />
 
-      <div className="flex items-center gap-0.5">
+      <div
+        className={cn(
+          "flex items-center gap-0.5",
+          isDragging && "invisible pointer-events-none",
+        )}
+      >
         <div className="hidden items-center gap-0.5 sm:flex">
           {previewOptions.map((opt) => {
             const active = previewMode === opt.mode;
@@ -211,20 +220,22 @@ export function BottomDock({
       </div>
 
       <div
-        className="hidden h-5 w-px bg-border sm:block"
+        className={cn(
+          "hidden h-5 w-px bg-border sm:block",
+          isDragging && "invisible",
+        )}
         aria-hidden="true"
       />
 
-          <span
-            className={cn(
-              "whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium",
-              statusUi.badgeClass,
-            )}
-          >
-            {statusUi.label}
-          </span>
-        </>
-      )}
+      <span
+        className={cn(
+          "whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium",
+          statusUi.badgeClass,
+          isDragging && "invisible",
+        )}
+      >
+        {statusUi.label}
+      </span>
     </aside>
   );
 }

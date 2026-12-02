@@ -4,8 +4,7 @@ import { useCallback, useRef } from "react";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
 import { useGSAP } from "@gsap/react";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { useDraggable } from "@dnd-kit/core";
 import { BentoItem } from "@/types/bento";
 import { cn } from "@/lib/utils";
 import { useBentoStore } from "@/stores/bento-stores";
@@ -24,12 +23,14 @@ const SIZE_OPTIONS: Array<{ label: string; col: 1 | 2; row: 1 | 2 }> = [
 interface BentoCardWrapperProps {
   item: BentoItem;
   isOwner: boolean;
+  useExplicitGrid: boolean;
   children: React.ReactNode;
 }
 
 export default function BentoCardWrapper({
   item,
   isOwner,
+  useExplicitGrid,
   children,
 }: BentoCardWrapperProps) {
   const resizeItem = useBentoStore((state) => state.resizeItem);
@@ -37,14 +38,7 @@ export default function BentoCardWrapper({
   const cardRef = useRef<HTMLElement | null>(null);
   const flipStateRef = useRef<Flip.FlipState | null>(null);
 
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: item.id,
     disabled: !isOwner,
   });
@@ -83,42 +77,41 @@ export default function BentoCardWrapper({
     resizeItem(item.id, col, row);
   }
 
-  const sortableStyle =
-    !isDragging && transform
+  const gridStyle =
+    useExplicitGrid &&
+    item.content.grid_x !== undefined &&
+    item.content.grid_y !== undefined
       ? {
-          transform: CSS.Transform.toString(transform),
-          transition,
+          gridColumn: `${item.content.grid_x + 1} / span ${item.col_span}`,
+          gridRow: `${item.content.grid_y + 1} / span ${item.row_span}`,
         }
-      : transition
-        ? { transition }
-        : undefined;
+      : undefined;
 
   return (
     <article
       ref={setMergedRef}
-      style={sortableStyle}
+      data-bento-card={item.id}
+      style={gridStyle}
       {...(isOwner ? attributes : {})}
       {...(isOwner ? listeners : {})}
       className={cn(
-        "group relative",
-        item.col_span === 2 ? "col-span-2" : "col-span-1",
-        item.row_span === 2 ? "row-span-2" : "row-span-1",
-        isOwner && "cursor-grab active:cursor-grabbing",
+        "group relative z-10",
+        !useExplicitGrid &&
+          (item.col_span === 2 ? "col-span-2" : "col-span-1"),
+        !useExplicitGrid &&
+          (item.row_span === 2 ? "row-span-2" : "row-span-1"),
+        isOwner && "touch-none select-none cursor-grab active:cursor-grabbing",
+        isDragging && "pointer-events-none opacity-0",
       )}
     >
-      <div
-        className={cn(
-          "h-full w-full overflow-hidden rounded-2xl border bg-card transition-shadow",
-          isDragging &&
-            "border-2 border-dashed border-primary bg-primary/10 shadow-none *:opacity-20",
-        )}
-      >
+      <div className="h-full w-full overflow-hidden rounded-2xl border bg-card transition-shadow">
         {children}
       </div>
-      {isOwner ? (
+
+      {isOwner && !isDragging ? (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute -bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-md backdrop-blur-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+          className="absolute -bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-md backdrop-blur-sm opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
         >
           {SIZE_OPTIONS.map((opt) => {
             const isActive =
