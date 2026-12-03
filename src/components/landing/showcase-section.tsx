@@ -7,7 +7,6 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { SHOWCASE_ENTRIES } from "@/lib/data/showcase-profiles";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 
@@ -64,7 +63,6 @@ export function ShowcaseSection() {
         {SHOWCASE_ENTRIES.map((entry) => {
           const name =
             entry.profile.display_name ?? entry.profile.username ?? "Pengguna";
-          const initial = name.trim().charAt(0).toUpperCase();
           const username = entry.profile.username ?? "";
 
           return (
@@ -72,50 +70,37 @@ export function ShowcaseSection() {
               key={entry.profile.id}
               href={`/${username}`}
               data-showcase-card
-              className="group flex flex-col justify-between gap-4 rounded-2xl border border-black/8 bg-white p-4 shadow-2xs transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#8A2BE2]/35 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-black/8 bg-white shadow-2xs transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#8A2BE2]/35 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar className="size-10 border border-black/8">
-                    {entry.profile.avatar_url ? (
-                      <AvatarImage src={entry.profile.avatar_url} alt={name} />
-                    ) : null}
-                    <AvatarFallback>{initial}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#171717]">
-                      {name}
-                    </p>
-                    <p className="truncate text-xs text-[#171717]/60">
-                      {entry.role}
-                    </p>
-                  </div>
-                </div>
-
-                <span className="grid size-7 shrink-0 place-items-center rounded-full border border-black/8 bg-[#FCFCFD] text-[#171717]/65 transition-colors group-hover:border-[#8A2BE2]/30 group-hover:bg-[#F3E8FF] group-hover:text-[#8A2BE2]">
-                  <HugeiconsIcon
-                    icon={ArrowUpRight01Icon}
-                    className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-                  />
-                </span>
-              </div>
-
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-black/8 bg-[#FCFCFD]">
+              <div className="overflow-hidden bg-[#FCFCFD]">
                 <Image
                   src={entry.screenshotSrc}
                   alt={`Tangkapan layar halaman ${name}`}
-                  fill
+                  width={1060}
+                  height={480}
                   sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover object-top transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
+                  className="block h-auto w-full transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transition-none"
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <p className="line-clamp-2 text-xs leading-relaxed text-[#171717]/75">
-                  {entry.profile.bio}
-                </p>
-                <span className="font-mono text-[11px] font-medium text-[#8A2BE2]">
-                  /{username}
+              <div className="flex items-center justify-between gap-3 border-t border-black/8 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#171717]">
+                    {name}
+                  </p>
+                  <p className="truncate text-xs text-[#171717]/60">
+                    {entry.role} <span aria-hidden="true">·</span>{" "}
+                    <span className="font-mono text-[#8A2BE2]">
+                      /{username}
+                    </span>
+                  </p>
+                </div>
+
+                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-black/8 bg-[#FCFCFD] text-[#171717]/65 transition-colors duration-150 group-hover:border-[#8A2BE2]/30 group-hover:bg-[#F3E8FF] group-hover:text-[#8A2BE2] motion-reduce:transition-none">
+                  <HugeiconsIcon
+                    icon={ArrowUpRight01Icon}
+                    className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+                  />
                 </span>
               </div>
             </Link>
