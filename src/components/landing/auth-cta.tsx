@@ -38,7 +38,7 @@ export async function LandingNavAuth() {
     return (
       <Link
         href={`/${auth.username}`}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#7622C7] sm:text-sm"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#7622C7] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none sm:text-sm"
       >
         <span>Buka Playground</span>
         <HugeiconsIcon icon={ArrowRight01Icon} className="size-3.5" />
@@ -50,7 +50,7 @@ export async function LandingNavAuth() {
     return (
       <Link
         href="/onboarding"
-        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#7622C7] sm:text-sm"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#7622C7] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none sm:text-sm"
       >
         <span>Klaim Username</span>
         <HugeiconsIcon icon={ArrowRight01Icon} className="size-3.5" />
@@ -62,13 +62,13 @@ export async function LandingNavAuth() {
     <div className="flex items-center gap-1.5 sm:gap-2">
       <Link
         href="/login"
-        className="inline-flex h-9 items-center rounded-full px-3 text-xs font-semibold text-[#171717]/80 transition-colors hover:bg-white/70 hover:text-[#171717] sm:px-3.5 sm:text-sm"
+        className="inline-flex h-9 items-center rounded-full px-3 text-xs font-semibold text-[#171717]/80 transition-[background-color,color,transform] duration-150 ease-out hover:bg-white/70 hover:text-[#171717] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none sm:px-3.5 sm:text-sm"
       >
         Masuk
       </Link>
       <Link
         href="/register"
-        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#7622C7] sm:text-sm"
+        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#8A2BE2] px-4 text-xs font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#7622C7] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none sm:text-sm"
       >
         <span>Mulai Gratis</span>
         <HugeiconsIcon icon={ArrowRight01Icon} className="size-3.5" />
@@ -174,7 +174,7 @@ export async function LandingCtaAction() {
         Sudah punya akun?{" "}
         <Link
           href="/login"
-          className="font-semibold text-[#8A2BE2] underline-offset-4 hover:underline"
+          className="rounded-sm font-semibold text-[#8A2BE2] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2]"
         >
           Masuk
         </Link>

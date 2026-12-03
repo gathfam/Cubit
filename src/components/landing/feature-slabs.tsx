@@ -6,9 +6,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  DragDropVerticalIcon,
+  GithubIcon,
   Link01Icon,
-  Tick02Icon,
+  TextFontIcon,
 } from "@hugeicons/core-free-icons";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -36,24 +36,6 @@ const SIZE_TIERS = [
   },
 ] as const;
 
-const BENEFITS = [
-  {
-    icon: DragDropVerticalIcon,
-    title: "Drag & Drop bebas",
-    detail: "Geser dan susun kartu langsung di kanvas 2D.",
-  },
-  {
-    icon: Tick02Icon,
-    title: "Auto-Save 2,5 detik",
-    detail: "Tersimpan otomatis tanpa repot tekan tombol simpan.",
-  },
-  {
-    icon: Link01Icon,
-    title: "Satu link publik",
-    detail: "Bagikan /namakamu yang rapi di desktop & HP.",
-  },
-] as const;
-
 export function FeatureSlabs() {
   const sectionRef = useRef<HTMLElement | null>(null);
 
@@ -62,7 +44,7 @@ export function FeatureSlabs() {
       if (!sectionRef.current) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        const tl = gsap.timeline({
+        const revealTl = gsap.timeline({
           scrollTrigger: {
             trigger: sectionRef.current,
             start: "top 86%",
@@ -70,7 +52,7 @@ export function FeatureSlabs() {
           },
         });
 
-        tl.from("[data-feature-slab]", {
+        revealTl.from("[data-feature-slab]", {
           y: 26,
           opacity: 0,
           duration: 0.55,
@@ -79,7 +61,7 @@ export function FeatureSlabs() {
           clearProps: "opacity,transform",
         });
 
-        tl.from(
+        revealTl.from(
           "[data-size-row]",
           {
             x: -18,
@@ -92,15 +74,178 @@ export function FeatureSlabs() {
           "-=0.35",
         );
 
-        tl.from(
-          "[data-feature-dot]",
+        const dragLoop = gsap.timeline({
+          repeat: -1,
+          repeatDelay: 0.7,
+          delay: 0.4,
+        });
+
+        // Move 1: Card A (0,0) -> (2,1)
+        dragLoop.set("[data-demo-cursor]", { opacity: 1, xPercent: 0, yPercent: 0 });
+        dragLoop.to("[data-demo-cursor]", {
+          scale: 0.85,
+          duration: 0.14,
+          ease: "power2.out",
+        });
+        dragLoop.to(
+          "[data-demo-a]",
           {
-            scale: 0,
-            duration: 0.5,
-            ease: "elastic.out(1, 0.5)",
-            clearProps: "transform",
+            scale: 1.05,
+            rotate: 2.5,
+            zIndex: 20,
+            duration: 0.16,
+            ease: "power2.out",
           },
-          "-=0.25",
+          "<",
+        );
+        dragLoop.to(
+          "[data-target-2-1]",
+          { opacity: 1, duration: 0.15, ease: "power2.out" },
+          "<",
+        );
+        dragLoop.to("[data-demo-a], [data-demo-cursor]", {
+          xPercent: 200,
+          yPercent: 100,
+          duration: 0.62,
+          ease: "power3.inOut",
+        });
+        dragLoop.to(
+          "[data-target-2-1]",
+          { opacity: 0, duration: 0.14, ease: "power2.out" },
+          "-=0.06",
+        );
+        dragLoop.to("[data-demo-a]", {
+          scale: 1,
+          rotate: 0,
+          zIndex: 10,
+          duration: 0.42,
+          ease: "elastic.out(1.1, 0.45)",
+        });
+        dragLoop.to(
+          "[data-demo-cursor]",
+          { scale: 1, duration: 0.18, ease: "power2.out" },
+          "<",
+        );
+
+        // Move 2: Card B (1,0 spanning 2 cols) -> (0,0)
+        dragLoop.to("[data-demo-cursor]", {
+          xPercent: 150,
+          yPercent: 0,
+          duration: 0.42,
+          ease: "power2.inOut",
+        });
+        dragLoop.to("[data-demo-cursor]", {
+          scale: 0.85,
+          duration: 0.14,
+          ease: "power2.out",
+        });
+        dragLoop.to(
+          "[data-demo-b]",
+          {
+            scale: 1.04,
+            rotate: -1.8,
+            zIndex: 20,
+            duration: 0.16,
+            ease: "power2.out",
+          },
+          "<",
+        );
+        dragLoop.to(
+          "[data-target-0-0-wide]",
+          { opacity: 1, duration: 0.15, ease: "power2.out" },
+          "<",
+        );
+        dragLoop.to("[data-demo-b]", {
+          xPercent: -50,
+          duration: 0.56,
+          ease: "power3.inOut",
+        });
+        dragLoop.to(
+          "[data-demo-cursor]",
+          {
+            xPercent: 50,
+            duration: 0.56,
+            ease: "power3.inOut",
+          },
+          "<",
+        );
+        dragLoop.to(
+          "[data-target-0-0-wide]",
+          { opacity: 0, duration: 0.14, ease: "power2.out" },
+          "-=0.06",
+        );
+        dragLoop.to("[data-demo-b]", {
+          scale: 1,
+          rotate: 0,
+          zIndex: 10,
+          duration: 0.42,
+          ease: "elastic.out(1.1, 0.45)",
+        });
+        dragLoop.to(
+          "[data-demo-cursor]",
+          { scale: 1, duration: 0.18, ease: "power2.out" },
+          "<",
+        );
+
+        // Move 3: Card A (2,1) -> (0,0) while Card B shifts back to (1,0)
+        dragLoop.to("[data-demo-cursor]", {
+          xPercent: 200,
+          yPercent: 100,
+          duration: 0.45,
+          ease: "power2.inOut",
+        });
+        dragLoop.to("[data-demo-cursor]", {
+          scale: 0.85,
+          duration: 0.14,
+          ease: "power2.out",
+        });
+        dragLoop.to(
+          "[data-demo-a]",
+          {
+            scale: 1.05,
+            rotate: 2.2,
+            zIndex: 20,
+            duration: 0.16,
+            ease: "power2.out",
+          },
+          "<",
+        );
+        dragLoop.to(
+          "[data-target-0-0]",
+          { opacity: 1, duration: 0.15, ease: "power2.out" },
+          "<",
+        );
+        dragLoop.to("[data-demo-a], [data-demo-cursor]", {
+          xPercent: 0,
+          yPercent: 0,
+          duration: 0.65,
+          ease: "power3.inOut",
+        });
+        dragLoop.to(
+          "[data-demo-b]",
+          {
+            xPercent: 0,
+            duration: 0.45,
+            ease: "power3.out",
+          },
+          "<+0.12",
+        );
+        dragLoop.to(
+          "[data-target-0-0]",
+          { opacity: 0, duration: 0.14, ease: "power2.out" },
+          "-=0.06",
+        );
+        dragLoop.to("[data-demo-a]", {
+          scale: 1,
+          rotate: 0,
+          zIndex: 10,
+          duration: 0.42,
+          ease: "elastic.out(1.1, 0.45)",
+        });
+        dragLoop.to(
+          "[data-demo-cursor]",
+          { scale: 1, duration: 0.18, ease: "power2.out" },
+          "<",
         );
       });
     },
@@ -117,10 +262,6 @@ export function FeatureSlabs() {
         data-feature-slab
         className="flex flex-col justify-between gap-6 rounded-3xl bg-[#8A2BE2] p-7 text-white sm:p-10"
       >
-        <span className="w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white/95">
-          4 ukuran modular
-        </span>
-
         <ul className="flex flex-col gap-2 sm:gap-2.5">
           {SIZE_TIERS.map((tier) => (
             <li
@@ -134,41 +275,129 @@ export function FeatureSlabs() {
           ))}
         </ul>
 
-        <p className="text-xs leading-relaxed text-white/80 sm:text-sm">
+        <p className="max-w-[38ch] text-xs leading-relaxed text-white/80 sm:text-sm">
           Setiap kartu beradaptasi rapi — dari ikon ringkas sampai showcase besar.
         </p>
       </div>
 
       <div
         data-feature-slab
-        className="flex flex-col justify-between gap-6 rounded-3xl border border-black/5 bg-[#FEF9C3] p-7 text-[#171717] sm:p-10"
+        className="flex flex-col justify-between gap-4 rounded-3xl border border-black/5 bg-[#FEF9C3] p-6 text-[#171717] sm:p-8"
       >
-        <div className="flex flex-col gap-5">
-          <h2 className="font-display text-2xl leading-snug font-bold tracking-tight sm:text-3xl">
-            Bikin portofolio rasanya kayak main susun balok.
-          </h2>
+        <h2 className="font-display text-2xl leading-snug font-bold tracking-tight sm:text-3xl">
+          Tinggal cubit &amp; geser.
+        </h2>
 
-          <ul className="flex flex-col gap-3">
-            {BENEFITS.map((item) => (
-              <li key={item.title} className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-xl bg-white/85 text-[#8A2BE2] shadow-2xs">
-                  <HugeiconsIcon icon={item.icon} className="size-4" />
-                </span>
-                <div className="min-w-0 text-sm leading-snug">
-                  <span className="font-semibold">{item.title}</span>{" "}
-                  <span className="text-[#171717]/75">— {item.detail}</span>
+        <div
+          aria-hidden="true"
+          className="rounded-2xl border border-black/8 bg-[#FCFCFD] p-2.5 shadow-2xs sm:p-3"
+        >
+          <div className="relative h-[212px] w-full sm:h-[236px]">
+            {/* 6-slot dashed background cells */}
+            <div className="grid h-full w-full grid-cols-3 grid-rows-2">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="p-1.5">
+                  <div className="h-full w-full rounded-xl border border-dashed border-black/10 bg-black/[0.015]" />
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              ))}
+            </div>
 
-        <div className="relative flex items-center py-2" aria-hidden="true">
-          <div className="h-0.5 w-full rounded-full bg-[#171717]/20" />
-          <span
-            data-feature-dot
-            className="absolute left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#FEF9C3] bg-[#8A2BE2] shadow-xs"
-          />
+            {/* Dashed drop-mark indicators */}
+            <div
+              data-target-2-1
+              className="pointer-events-none absolute top-1/2 left-2/3 h-1/2 w-1/3 p-1.5 opacity-0"
+            >
+              <div className="h-full w-full rounded-xl border-2 border-dashed border-[#8A2BE2] bg-[#8A2BE2]/10" />
+            </div>
+            <div
+              data-target-0-0-wide
+              className="pointer-events-none absolute top-0 left-0 h-1/2 w-2/3 p-1.5 opacity-0"
+            >
+              <div className="h-full w-full rounded-xl border-2 border-dashed border-[#8A2BE2] bg-[#8A2BE2]/10" />
+            </div>
+            <div
+              data-target-0-0
+              className="pointer-events-none absolute top-0 left-0 h-1/2 w-1/3 p-1.5 opacity-0"
+            >
+              <div className="h-full w-full rounded-xl border-2 border-dashed border-[#8A2BE2] bg-[#8A2BE2]/10" />
+            </div>
+
+            {/* Card A (1x1) at (0,0) */}
+            <div
+              data-demo-a
+              className="absolute top-0 left-0 z-10 h-1/2 w-1/3 p-1.5"
+            >
+              <div className="flex h-full w-full flex-col justify-between rounded-xl bg-[#8A2BE2] p-3 text-white shadow-sm">
+                <HugeiconsIcon icon={TextFontIcon} className="size-4" />
+                <div className="space-y-1">
+                  <div className="h-2 w-2/3 rounded-full bg-white/90" />
+                  <div className="h-1.5 w-1/2 rounded-full bg-white/55" />
+                </div>
+              </div>
+            </div>
+
+            {/* Card B (2x1) at (1,0) */}
+            <div
+              data-demo-b
+              className="absolute top-0 left-1/3 z-10 h-1/2 w-2/3 p-1.5"
+            >
+              <div className="flex h-full w-full items-center justify-between gap-2 rounded-xl border border-black/10 bg-white p-3 shadow-xs">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white">
+                    <HugeiconsIcon icon={GithubIcon} className="size-4" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <div className="h-2 w-16 rounded-full bg-[#171717]/80" />
+                    <div className="h-1.5 w-11 rounded-full bg-[#171717]/35" />
+                  </div>
+                </div>
+                <span className="hidden h-5 w-10 shrink-0 rounded-full border border-black/10 bg-[#FCFCFD] sm:block" />
+              </div>
+            </div>
+
+            {/* Card C (1x1) at (0,1) */}
+            <div className="absolute top-1/2 left-0 z-0 h-1/2 w-1/3 p-1.5">
+              <div className="flex h-full w-full flex-col justify-between rounded-xl border border-black/8 bg-[#F3E8FF] p-3">
+                <div className="h-2 w-1/2 rounded-full bg-[#171717]/75" />
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-[#171717]/30" />
+                  <div className="h-1.5 w-4/5 rounded-full bg-[#171717]/30" />
+                </div>
+              </div>
+            </div>
+
+            {/* Card D (1x1) at (1,1) */}
+            <div className="absolute top-1/2 left-1/3 z-0 h-1/2 w-1/3 p-1.5">
+              <div className="flex h-full w-full flex-col justify-between rounded-xl border border-black/8 bg-[#ECFDF5] p-3">
+                <span className="grid size-7 place-items-center rounded-lg bg-white text-[#171717] shadow-2xs">
+                  <HugeiconsIcon icon={Link01Icon} className="size-3.5" />
+                </span>
+                <div className="h-2 w-3/4 rounded-full bg-[#171717]/70" />
+              </div>
+            </div>
+
+            {/* Animated pointer cursor */}
+            <div
+              data-demo-cursor
+              className="pointer-events-none absolute top-0 left-0 z-30 flex h-1/2 w-1/3 items-center justify-center opacity-0 motion-reduce:hidden"
+            >
+              <svg
+                width="26"
+                height="28"
+                viewBox="0 0 26 28"
+                fill="none"
+                className="translate-x-2 translate-y-2 drop-shadow-md"
+              >
+                <path
+                  d="M4.5 3.5L21 13.5L13.2 15.6L9.4 23L4.5 3.5Z"
+                  fill="#171717"
+                  stroke="#FFFFFF"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
         </div>
       </div>
     </section>

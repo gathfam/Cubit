@@ -13,7 +13,7 @@ import { CtaSection } from "@/components/landing/cta-section";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 overflow-x-clip px-4 py-4 sm:gap-4 sm:px-6 sm:py-6">
+    <main className="flex w-full flex-1 flex-col gap-3 overflow-x-clip px-3 py-3 sm:gap-4 sm:px-5 sm:py-5 lg:px-6 lg:py-6">
       <HeroSection
         navAuthSlot={
           <Suspense fallback={<LandingNavAuthFallback />}>

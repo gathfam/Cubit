@@ -1,374 +1,738 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
 import { useGSAP } from "@gsap/react";
+import {
+  DndContext,
+  DragMoveEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
+import {
+  ensureGridPositions,
+  findBestPhysicalPlacement,
+  getGridRowCount,
+  resolveGridPlacement,
+} from "@/lib/bento/grid-engine";
+import {
+  DEFAULT_ROW_HEIGHT_PX,
+  readGridMetrics,
+} from "@/lib/bento/grid-metrics";
+import { BentoItem, SocialPlatform } from "@/types/bento";
 import { cn } from "@/lib/utils";
-import { TEXT_COLOR_PRESETS } from "@/lib/bento/constants";
+import { PinchedDragCard } from "@/components/bento/pinched-drag-card";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  ArrowExpand01Icon,
-  ArrowShrink01Icon,
   ArrowUpRight01Icon,
   GithubIcon,
   InstagramIcon,
-  ShuffleIcon,
-  SparklesIcon,
+  Link01Icon,
+  Linkedin02Icon,
+  NewTwitterIcon,
+  YoutubeIcon,
 } from "@hugeicons/core-free-icons";
 
 gsap.registerPlugin(useGSAP, Flip);
 
-type DemoCardId = "note" | "github" | "instagram" | "status";
-
-interface DemoCardState {
-  id: DemoCardId;
-  colSpan: 1 | 2;
-}
-
-const INITIAL_CARDS: DemoCardState[] = [
-  { id: "note", colSpan: 2 },
-  { id: "github", colSpan: 1 },
-  { id: "instagram", colSpan: 1 },
-  { id: "status", colSpan: 2 },
+const DEMO_PLAYGROUND_ITEMS: BentoItem[] = [
+  {
+    id: "demo-note-1",
+    user_id: "demo",
+    type: "text",
+    position_order: 0,
+    col_span: 2,
+    row_span: 1,
+    content: {
+      title: "Halo, aku Raka",
+      body: "Product designer & frontend dev. Suka bikin antarmuka yang rapi.",
+      bg_color: "#F3E8FF",
+      grid_x: 0,
+      grid_y: 0,
+    },
+  },
+  {
+    id: "demo-github",
+    user_id: "demo",
+    type: "social",
+    position_order: 2,
+    col_span: 1,
+    row_span: 1,
+    content: {
+      platform: "github",
+      url: "https://github.com/rakadev",
+      username: "rakadev",
+      grid_x: 2,
+      grid_y: 0,
+    },
+  },
+  {
+    id: "demo-linkedin",
+    user_id: "demo",
+    type: "social",
+    position_order: 3,
+    col_span: 1,
+    row_span: 2,
+    content: {
+      platform: "linkedin",
+      url: "https://linkedin.com/in/raka-pratama",
+      username: "raka-pratama",
+      grid_x: 3,
+      grid_y: 0,
+    },
+  },
+  {
+    id: "demo-instagram",
+    user_id: "demo",
+    type: "social",
+    position_order: 4,
+    col_span: 1,
+    row_span: 1,
+    content: {
+      platform: "instagram",
+      url: "https://instagram.com/raka.visual",
+      username: "raka.visual",
+      grid_x: 0,
+      grid_y: 1,
+    },
+  },
+  {
+    id: "demo-note-2",
+    user_id: "demo",
+    type: "text",
+    position_order: 5,
+    col_span: 2,
+    row_span: 1,
+    content: {
+      title: "Sedang membangun Cubit",
+      body: "Portofolio modular yang bisa disusun seperti balok.",
+      bg_color: "#FEF9C3",
+      grid_x: 1,
+      grid_y: 1,
+    },
+  },
+  {
+    id: "demo-web",
+    user_id: "demo",
+    type: "social",
+    position_order: 8,
+    col_span: 1,
+    row_span: 1,
+    content: {
+      platform: "custom",
+      url: "https://cubit.app",
+      username: "",
+      custom_title: "Portfolio",
+      grid_x: 0,
+      grid_y: 2,
+    },
+  },
 ];
 
-const MINI_COLOR_PRESETS = TEXT_COLOR_PRESETS.slice(0, 4);
+const DEMO_PLATFORM_META: Record<
+  SocialPlatform,
+  { label: string; icon: typeof GithubIcon; badgeClass: string }
+> = {
+  github: {
+    label: "GitHub",
+    icon: GithubIcon,
+    badgeClass: "bg-zinc-900 text-white",
+  },
+  linkedin: {
+    label: "LinkedIn",
+    icon: Linkedin02Icon,
+    badgeClass: "bg-[#0A66C2] text-white",
+  },
+  instagram: {
+    label: "Instagram",
+    icon: InstagramIcon,
+    badgeClass:
+      "bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white",
+  },
+  twitter: {
+    label: "X / Twitter",
+    icon: NewTwitterIcon,
+    badgeClass: "bg-black text-white",
+  },
+  youtube: {
+    label: "YouTube",
+    icon: YoutubeIcon,
+    badgeClass: "bg-[#FF0000] text-white",
+  },
+  custom: {
+    label: "Link",
+    icon: Link01Icon,
+    badgeClass: "bg-muted text-foreground border",
+  },
+};
 
-const STATUS_MOODS = [
-  { emoji: "✨", text: "Siap kolaborasi" },
-  { emoji: "☕", text: "Lagi ngoding" },
-  { emoji: "🎨", text: "Buka komisi" },
-] as const;
+function DemoCardSurface({ item }: { item: BentoItem }) {
+  if (item.type === "text") {
+    const hasCustomBg =
+      Boolean(item.content.bg_color) &&
+      item.content.bg_color?.toUpperCase() !== "#FFFFFF";
+    return (
+      <div
+        style={
+          hasCustomBg
+            ? { backgroundColor: item.content.bg_color, color: "#171717" }
+            : undefined
+        }
+        className="flex h-full w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-4"
+      >
+        <h3 className="font-heading line-clamp-1 text-base font-semibold leading-snug">
+          {item.content.title}
+        </h3>
+        <p className="line-clamp-2 text-sm leading-snug text-neutral-700">
+          {item.content.body}
+        </p>
+      </div>
+    );
+  }
+
+  if (item.type === "social") {
+    const meta = DEMO_PLATFORM_META[item.content.platform];
+    const title = item.content.custom_title || meta.label;
+    const subtitle = item.content.username
+      ? `@${item.content.username}`
+      : item.content.url.replace(/^https?:\/\//, "");
+    const sizeKey = `${item.col_span}x${item.row_span}` as const;
+
+    return (
+      <div className="relative h-full w-full overflow-hidden rounded-2xl p-4">
+        {sizeKey === "1x1" ? (
+          <div className="relative flex h-full w-full items-center justify-center">
+            <div
+              className={cn(
+                "flex size-12 items-center justify-center rounded-2xl shadow-xs",
+                meta.badgeClass,
+              )}
+            >
+              <HugeiconsIcon icon={meta.icon} className="size-6" />
+            </div>
+            <HugeiconsIcon
+              icon={ArrowUpRight01Icon}
+              className="absolute right-0 bottom-0 size-4 text-muted-foreground/70"
+            />
+          </div>
+        ) : sizeKey === "1x2" ? (
+          <div className="flex h-full w-full flex-col justify-between">
+            <div className="flex flex-col gap-2.5">
+              <div
+                className={cn(
+                  "flex size-11 items-center justify-center rounded-xl shadow-xs",
+                  meta.badgeClass,
+                )}
+              >
+                <HugeiconsIcon icon={meta.icon} className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{title}</p>
+                <p className="line-clamp-2 text-xs text-muted-foreground">
+                  {subtitle}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex w-full items-center justify-center gap-1 rounded-full border bg-background px-3 py-1.5 text-xs font-medium">
+              Kunjungi
+              <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-3.5" />
+            </span>
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={cn(
+                  "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-xs",
+                  meta.badgeClass,
+                )}
+              >
+                <HugeiconsIcon icon={meta.icon} className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{title}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {subtitle}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function DraggableDemoCard({ item }: { item: BentoItem }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: item.id,
+  });
+
+  const gridStyle =
+    item.content.grid_x !== undefined && item.content.grid_y !== undefined
+      ? {
+          gridColumn: `${item.content.grid_x + 1} / span ${item.col_span}`,
+          gridRow: `${item.content.grid_y + 1} / span ${item.row_span}`,
+        }
+      : undefined;
+
+  return (
+    <article
+      ref={setNodeRef}
+      data-bento-card={item.id}
+      style={gridStyle}
+      {...attributes}
+      {...listeners}
+      className={cn(
+        "relative z-10 touch-none select-none cursor-grab rounded-2xl active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2]",
+        isDragging && "pointer-events-none opacity-0",
+      )}
+    >
+      <div className="relative h-full w-full rounded-2xl border bg-card transition-shadow hover:shadow-sm">
+        <DemoCardSurface item={item} />
+      </div>
+    </article>
+  );
+}
 
 export function MiniPlayground() {
-  const playgroundRef = useRef<HTMLElement | null>(null);
+  const [items, setItems] = useState<BentoItem[]>(DEMO_PLAYGROUND_ITEMS);
+  const [isDesktop, setIsDesktop] = useState(true);
+  const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [activeCardRect, setActiveCardRect] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [hoverTarget, setHoverTarget] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [dragSnapshot, setDragSnapshot] = useState<BentoItem[] | null>(null);
+  const [lastDropped, setLastDropped] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
+  const markPositionedRef = useRef(false);
+  const dropSeqRef = useRef(0);
+  const activatorCoordsRef = useRef<{ x: number; y: number } | null>(null);
+  const grabOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const flipStateRef = useRef<Flip.FlipState | null>(null);
+  const lastCellKeyRef = useRef<string | null>(null);
 
-  const [cards, setCards] = useState<DemoCardState[]>(INITIAL_CARDS);
-  const [noteBgHex, setNoteBgHex] = useState<string>("#F3E8FF");
-  const [statusIdx, setStatusIdx] = useState<number>(0);
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+  );
 
-  const { contextSafe } = useGSAP(
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const cols = isDesktop ? 4 : 2;
+
+  const baseItems = useMemo(
+    () => ensureGridPositions(items, cols),
+    [items, cols],
+  );
+
+  const renderedItems = useMemo(() => {
+    if (activeCardId && hoverTarget && dragSnapshot) {
+      const dragged = dragSnapshot.find((i) => i.id === activeCardId);
+      if (dragged) {
+        return resolveGridPlacement(
+          dragSnapshot,
+          dragged,
+          hoverTarget.x,
+          hoverTarget.y,
+          cols,
+        );
+      }
+    }
+    return baseItems;
+  }, [activeCardId, baseItems, cols, dragSnapshot, hoverTarget]);
+
+  useGSAP(
     () => {
       const state = flipStateRef.current;
       if (!state) return;
       flipStateRef.current = null;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        Flip.from(state, {
-          duration: 0.5,
-          ease: "elastic.out(1, 0.58)",
-          scale: true,
-          nested: true,
-        });
+      Flip.from(state, {
+        duration: 0.32,
+        ease: "power3.out",
+        absolute: false,
+        overwrite: true,
       });
     },
-    { scope: playgroundRef, dependencies: [cards] },
+    { scope: gridRef, dependencies: [hoverTarget] },
   );
 
-  function captureFlipSnapshot() {
-    if (!playgroundRef.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const nodes =
-      playgroundRef.current.querySelectorAll<HTMLElement>("[data-demo-card]");
-    if (nodes.length === 0) return;
-    gsap.killTweensOf(nodes);
-    flipStateRef.current = Flip.getState(nodes);
-  }
+  useGSAP(
+    () => {
+      if (!lastDropped || !gridRef.current) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  function handleToggleSize(id: DemoCardId) {
-    captureFlipSnapshot();
-    setCards((prev) =>
-      prev.map((card) =>
-        card.id === id
-          ? { ...card, colSpan: card.colSpan === 1 ? 2 : 1 }
-          : card,
-      ),
+      const el = gridRef.current.querySelector<HTMLElement>(
+        `[data-bento-card="${lastDropped.id}"]`,
+      );
+      if (!el) return;
+
+      gsap.fromTo(
+        el,
+        { scale: 0.9 },
+        {
+          scale: 1,
+          duration: 0.55,
+          ease: "elastic.out(1.15, 0.45)",
+          clearProps: "transform",
+          overwrite: "auto",
+        },
+      );
+    },
+    { scope: gridRef, dependencies: [lastDropped] },
+  );
+
+  function computeCellFromPointer(
+    pointerX: number,
+    pointerY: number,
+    spanCol: number,
+    spanRow: number,
+    excludeId: string,
+  ): { x: number; y: number } | null {
+    const gridEl = gridRef.current;
+    if (!gridEl) return null;
+
+    const rect = gridEl.getBoundingClientRect();
+    const metrics = readGridMetrics(gridEl, cols);
+    const stepX = metrics.cellWidth + metrics.colGap;
+    const stepY = metrics.rowHeight + metrics.rowGap;
+    const originX = rect.left + metrics.borderLeft + metrics.padLeft;
+    const originY = rect.top + metrics.borderTop + metrics.padTop;
+
+    const cursorCol = Math.floor((pointerX - originX) / stepX);
+    const cursorRow = Math.floor((pointerY - originY) / stepY);
+
+    const idealX = (pointerX - grabOffsetRef.current.x - originX) / stepX;
+    const idealY = (pointerY - grabOffsetRef.current.y - originY) / stepY;
+
+    const otherItems = (dragSnapshot ?? baseItems).filter(
+      (i) => i.id !== excludeId,
     );
+    const best = findBestPhysicalPlacement(
+      otherItems,
+      spanCol,
+      spanRow,
+      cols,
+      cursorCol,
+      cursorRow,
+      idealX,
+      idealY,
+    );
+
+    return {
+      x: best.x,
+      y: Math.min(Math.max(8, 12 - spanRow), best.y),
+    };
   }
 
-  function handleShuffle() {
-    captureFlipSnapshot();
-    setCards((prev) => {
-      const next = [...prev];
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        for (let i = next.length - 1; i > 0; i -= 1) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [next[i], next[j]] = [next[j], next[i]];
-        }
-        const changed = next.some((item, idx) => item.id !== prev[idx].id);
-        if (changed) break;
+  function captureFlipSnapshot() {
+    const gridEl = gridRef.current;
+    if (!gridEl) return;
+    const targets = gridEl.querySelectorAll("[data-bento-card]");
+    if (targets.length > 0) {
+      flipStateRef.current = Flip.getState(targets);
+    }
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    const coords = getEventCoordinates(event.activatorEvent);
+    activatorCoordsRef.current = coords;
+    setDragSnapshot(baseItems);
+    lastCellKeyRef.current = null;
+
+    const cardId = String(event.active.id);
+    const card = baseItems.find((i) => i.id === cardId);
+    const cardEl = gridRef.current?.querySelector<HTMLElement>(
+      `[data-bento-card="${cardId}"]`,
+    );
+    const domRect = cardEl?.getBoundingClientRect() ?? null;
+    const initialRect = domRect ?? event.active.rect.current.initial;
+
+    const metrics = gridRef.current
+      ? readGridMetrics(gridRef.current, cols)
+      : null;
+    const colSpan = card?.col_span ?? 1;
+    const rowSpan = card?.row_span ?? 1;
+    const gridX = card?.content.grid_x ?? 0;
+    const gridY = card?.content.grid_y ?? 0;
+    const expectedWidth = metrics
+      ? metrics.getSpanWidth(gridX, colSpan)
+      : 160;
+    const expectedHeight = metrics
+      ? metrics.getSpanHeight(gridY, rowSpan)
+      : DEFAULT_ROW_HEIGHT_PX * rowSpan;
+
+    const measuredWidth =
+      domRect && domRect.width > 0 ? domRect.width : expectedWidth;
+    const measuredHeight =
+      domRect && domRect.height > 0 ? domRect.height : expectedHeight;
+
+    if (coords && initialRect) {
+      grabOffsetRef.current = {
+        x: coords.x - initialRect.left,
+        y: coords.y - initialRect.top,
+      };
+    } else {
+      grabOffsetRef.current = { x: 0, y: 0 };
+    }
+
+    setActiveCardRect({ width: measuredWidth, height: measuredHeight });
+    setActiveCardId(cardId);
+    const initialCell = {
+      x: card?.content.grid_x ?? 0,
+      y: card?.content.grid_y ?? 0,
+    };
+    setHoverTarget(initialCell);
+    lastCellKeyRef.current = `${initialCell.x},${initialCell.y}`;
+  }
+
+  function handleDragMove(event: DragMoveEvent) {
+    if (!activatorCoordsRef.current) return;
+
+    const draggedCard = dragSnapshot?.find(
+      (i) => i.id === String(event.active.id),
+    );
+    if (!draggedCard) return;
+
+    const pointerX = activatorCoordsRef.current.x + event.delta.x;
+    const pointerY = activatorCoordsRef.current.y + event.delta.y;
+
+    const cell = computeCellFromPointer(
+      pointerX,
+      pointerY,
+      draggedCard.col_span,
+      draggedCard.row_span,
+      draggedCard.id,
+    );
+    if (!cell) return;
+
+    const key = `${cell.x},${cell.y}`;
+    if (lastCellKeyRef.current !== key) {
+      captureFlipSnapshot();
+      lastCellKeyRef.current = key;
+      setHoverTarget(cell);
+    }
+  }
+
+  function clearDragState() {
+    setActiveCardId(null);
+    setActiveCardRect(null);
+    setHoverTarget(null);
+    setDragSnapshot(null);
+    lastCellKeyRef.current = null;
+    activatorCoordsRef.current = null;
+  }
+
+  function handleDragCancel() {
+    clearDragState();
+  }
+
+  function handleDragEnd() {
+    const target = hoverTarget;
+    const cardId = activeCardId;
+    const snapshot = dragSnapshot;
+
+    clearDragState();
+
+    if (!target || !cardId || !snapshot) return;
+
+    const dragged = snapshot.find((i) => i.id === cardId);
+    if (dragged) {
+      setItems(resolveGridPlacement(snapshot, dragged, target.x, target.y, cols));
+      dropSeqRef.current += 1;
+      setLastDropped({ id: cardId, seq: dropSeqRef.current });
+    }
+  }
+
+  const activeItem = activeCardId
+    ? (dragSnapshot ?? baseItems).find((i) => i.id === activeCardId) ?? null
+    : null;
+
+  const isAnyDragging = Boolean(activeCardId);
+  const totalRows = isAnyDragging
+    ? Math.max(3, getGridRowCount(renderedItems, 3))
+    : getGridRowCount(renderedItems, 1);
+
+  const activeSpan = activeItem
+    ? { col: activeItem.col_span, row: activeItem.row_span }
+    : { col: 1, row: 1 };
+
+  useGSAP(
+    () => {
+      if (
+        !isAnyDragging ||
+        !hoverTarget ||
+        !markRef.current ||
+        !gridRef.current
+      ) {
+        markPositionedRef.current = false;
+        return;
       }
-      return next;
-    });
-  }
 
-  const handleCardPress = contextSafe((el: HTMLElement) => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.to(el, {
-      scale: 0.96,
-      duration: 0.12,
-      ease: "power2.out",
-      overwrite: "auto",
-    });
-  });
+      const metrics = readGridMetrics(gridRef.current, cols);
+      const x = metrics.getCellX(hoverTarget.x);
+      const y = metrics.getCellY(hoverTarget.y);
+      const width = metrics.getSpanWidth(hoverTarget.x, activeSpan.col);
+      const height = metrics.getSpanHeight(hoverTarget.y, activeSpan.row);
 
-  const handleCardRelease = contextSafe((el: HTMLElement) => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.to(el, {
-      scale: 1,
-      duration: 0.35,
-      ease: "elastic.out(1, 0.5)",
-      overwrite: "auto",
-    });
-  });
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
 
-  const currentMood = STATUS_MOODS[statusIdx % STATUS_MOODS.length];
+      if (!markPositionedRef.current) {
+        markPositionedRef.current = true;
+        gsap.set(markRef.current, { x, y, width, height });
+        if (!reduced) {
+          gsap.fromTo(
+            markRef.current,
+            { scale: 0.88, opacity: 0 },
+            {
+              scale: 1,
+              opacity: 1,
+              duration: 0.3,
+              ease: "back.out(1.7)",
+              overwrite: "auto",
+            },
+          );
+        }
+      } else if (reduced) {
+        gsap.set(markRef.current, { x, y, width, height });
+      } else {
+        gsap.to(markRef.current, {
+          x,
+          y,
+          width,
+          height,
+          duration: 0.34,
+          ease: "back.out(1.5)",
+          overwrite: "auto",
+        });
+      }
+    },
+    {
+      scope: gridRef,
+      dependencies: [
+        isAnyDragging,
+        hoverTarget,
+        cols,
+        activeSpan.col,
+        activeSpan.row,
+      ],
+    },
+  );
+
+  const snapKey = hoverTarget ? `${hoverTarget.x},${hoverTarget.y}` : null;
 
   return (
     <section
-      ref={playgroundRef}
       aria-labelledby="mini-playground-heading"
       className="rounded-3xl border border-black/5 bg-[#EFF6FF] p-5 text-[#171717] sm:p-8"
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2
-              id="mini-playground-heading"
-              className="font-display text-xl font-bold tracking-tight sm:text-2xl"
+      <div className="mb-5 flex flex-col gap-1">
+        <h2
+          id="mini-playground-heading"
+          className="font-display text-2xl font-bold tracking-tight sm:text-3xl"
+        >
+          Coba seret langsung
+        </h2>
+        <p className="max-w-prose text-sm leading-relaxed text-[#171717]/70">
+          Tarik dan pindahkan kartu ke kotak mana saja — kartu lain otomatis menyesuaikan.
+        </p>
+      </div>
+
+      <DndContext
+        id="landing-playground-dnd"
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={handleDragStart}
+        onDragMove={handleDragMove}
+        onDragCancel={handleDragCancel}
+        onDragEnd={handleDragEnd}
+      >
+        <div
+          ref={gridRef}
+          aria-label="Contoh grid bento interaktif"
+          className="relative grid auto-rows-30 grid-cols-2 gap-3 lg:grid-cols-4"
+        >
+          {isAnyDragging
+            ? Array.from({ length: totalRows * cols }).map((_, idx) => {
+                const col = idx % cols;
+                const row = Math.floor(idx / cols);
+                return (
+                  <div
+                    key={`bg-cell-${row}-${col}`}
+                    aria-hidden="true"
+                    style={{ gridColumn: col + 1, gridRow: row + 1 }}
+                    className="pointer-events-none z-0 rounded-2xl border border-dashed border-[#171717]/15 bg-white/40"
+                  />
+                );
+              })
+            : null}
+
+          {renderedItems.map((item) => (
+            <DraggableDemoCard key={item.id} item={item} />
+          ))}
+
+          {isAnyDragging && hoverTarget ? (
+            <div
+              ref={markRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#8A2BE2] bg-[#8A2BE2]/10 text-xs font-medium text-[#8A2BE2]"
             >
-              Coba cubit langsung!
-            </h2>
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#8A2BE2] shadow-2xs">
-              Interaktif
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-[#171717]/70 sm:text-sm">
-            Klik kartu untuk ubah ukuran, ganti warna catatan, atau acak susunannya.
-          </p>
+              Taruh di sini
+            </div>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={handleShuffle}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#171717] shadow-xs transition-colors hover:border-[#8A2BE2]/40 hover:text-[#8A2BE2] active:scale-95"
+        <DragOverlay
+          adjustScale={false}
+          dropAnimation={null}
+          style={
+            activeCardRect
+              ? { width: activeCardRect.width, height: activeCardRect.height }
+              : undefined
+          }
         >
-          <HugeiconsIcon icon={ShuffleIcon} className="size-3.5" />
-          <span>Acak Susunan</span>
-        </button>
-      </div>
-
-      <div className="grid grid-flow-dense grid-cols-2 auto-rows-[116px] gap-3 md:grid-cols-3">
-        {cards.map((card) => {
-          const isWide = card.colSpan === 2;
-          const sizeBadge = (
-            <span
-              aria-hidden="true"
-              className="inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-semibold text-[#171717]/65 transition-colors group-hover:bg-[#8A2BE2]/10 group-hover:text-[#8A2BE2]"
+          {activeItem ? (
+            <PinchedDragCard
+              key={activeItem.id}
+              width={activeCardRect?.width}
+              height={activeCardRect?.height}
+              snapKey={snapKey}
             >
-              <HugeiconsIcon
-                icon={isWide ? ArrowShrink01Icon : ArrowExpand01Icon}
-                className="size-2.5"
-              />
-              {isWide ? "2×1" : "1×1"}
-            </span>
-          );
-
-          const sharedProps = {
-            "data-demo-card": card.id,
-            role: "button" as const,
-            tabIndex: 0,
-            "aria-label": `Ubah ukuran kartu ${card.id} (${isWide ? "2×1 ke 1×1" : "1×1 ke 2×1"})`,
-            onClick: () => handleToggleSize(card.id),
-            onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                handleToggleSize(card.id);
-              }
-            },
-            onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
-              handleCardPress(e.currentTarget),
-            onPointerUp: (e: React.PointerEvent<HTMLElement>) =>
-              handleCardRelease(e.currentTarget),
-            onPointerLeave: (e: React.PointerEvent<HTMLElement>) =>
-              handleCardRelease(e.currentTarget),
-          };
-
-          if (card.id === "note") {
-            return (
-              <article
-                key={card.id}
-                {...sharedProps}
-                style={{ backgroundColor: noteBgHex }}
-                className={cn(
-                  "group flex cursor-pointer select-none flex-col justify-between rounded-2xl border border-black/8 p-4 shadow-2xs transition-shadow hover:shadow-sm",
-                  isWide ? "col-span-2" : "col-span-1",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div
-                    className="flex items-center gap-1.5"
-                    onClick={(e) => e.stopPropagation()}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  >
-                    {MINI_COLOR_PRESETS.map((preset) => {
-                      const active =
-                        noteBgHex.toUpperCase() === preset.bgHex.toUpperCase();
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          aria-label={`Pilih warna ${preset.label}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setNoteBgHex(preset.bgHex);
-                          }}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          style={{ backgroundColor: preset.bgHex }}
-                          className={cn(
-                            "size-3.5 cursor-pointer rounded-full border border-black/20 transition-transform",
-                            active && "scale-110 ring-2 ring-[#8A2BE2] ring-offset-1",
-                          )}
-                        />
-                      );
-                    })}
-                  </div>
-                  {sizeBadge}
-                </div>
-
-                <div className="min-w-0">
-                  <p className="truncate font-display text-base font-bold leading-snug">
-                    Catatan Pastel
-                  </p>
-                  <p className="truncate text-xs text-[#171717]/70">
-                    {isWide
-                      ? "Pilih titik warna di atas, lalu klik kartu untuk cubit."
-                      : "Klik warna & cubit!"}
-                  </p>
-                </div>
-              </article>
-            );
-          }
-
-          if (card.id === "github") {
-            return (
-              <article
-                key={card.id}
-                {...sharedProps}
-                className={cn(
-                  "group flex cursor-pointer select-none flex-col justify-between rounded-2xl border border-black/8 bg-white p-4 shadow-2xs transition-shadow hover:shadow-sm",
-                  isWide ? "col-span-2" : "col-span-1",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-900 text-white shadow-xs">
-                    <HugeiconsIcon icon={GithubIcon} className="size-5" />
-                  </span>
-                  {sizeBadge}
-                </div>
-
-                <div className="flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">GitHub</p>
-                    <p className="truncate text-xs text-[#171717]/65">
-                      @kamu-dev
-                    </p>
-                  </div>
-                  {isWide ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border bg-zinc-50 px-2.5 py-1 text-[11px] font-medium">
-                      Lihat repo
-                      <HugeiconsIcon
-                        icon={ArrowUpRight01Icon}
-                        className="size-3"
-                      />
-                    </span>
-                  ) : null}
-                </div>
-              </article>
-            );
-          }
-
-          if (card.id === "instagram") {
-            return (
-              <article
-                key={card.id}
-                {...sharedProps}
-                className={cn(
-                  "group flex cursor-pointer select-none flex-col justify-between rounded-2xl border border-black/8 bg-white p-4 shadow-2xs transition-shadow hover:shadow-sm",
-                  isWide ? "col-span-2" : "col-span-1",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white shadow-xs">
-                    <HugeiconsIcon icon={InstagramIcon} className="size-5" />
-                  </span>
-                  {sizeBadge}
-                </div>
-
-                <div className="flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">Instagram</p>
-                    <p className="truncate text-xs text-[#171717]/65">
-                      @karya.visual
-                    </p>
-                  </div>
-                  {isWide ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border bg-pink-50 px-2.5 py-1 text-[11px] font-medium">
-                      Ikuti
-                      <HugeiconsIcon
-                        icon={ArrowUpRight01Icon}
-                        className="size-3"
-                      />
-                    </span>
-                  ) : null}
-                </div>
-              </article>
-            );
-          }
-
-          return (
-            <article
-              key={card.id}
-              {...sharedProps}
-              className={cn(
-                "group flex cursor-pointer select-none flex-col justify-between rounded-2xl border border-black/8 bg-[#FFF1F2] p-4 shadow-2xs transition-shadow hover:shadow-sm",
-                isWide ? "col-span-2" : "col-span-1",
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setStatusIdx((prev) => prev + 1);
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/10 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#171717] transition-colors hover:border-[#8A2BE2]/40 hover:text-[#8A2BE2]"
-                >
-                  <HugeiconsIcon
-                    icon={SparklesIcon}
-                    className="size-3 text-[#8A2BE2]"
-                  />
-                  <span>Ganti mood</span>
-                </button>
-                {sizeBadge}
-              </div>
-
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-lg leading-none" aria-hidden="true">
-                  {currentMood.emoji}
-                </span>
-                <p className="truncate font-display text-base font-bold sm:text-lg">
-                  {currentMood.text}
-                </p>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              <DemoCardSurface item={activeItem} />
+            </PinchedDragCard>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
     </section>
   );
 }
