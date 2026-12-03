@@ -664,7 +664,7 @@ export function MiniPlayground() {
           Coba seret langsung
         </h2>
         <p className="max-w-prose text-sm leading-relaxed text-[#171717]/70">
-          Tarik dan pindahkan kartu ke kotak mana saja — kartu lain otomatis menyesuaikan.
+          Tarik dan pindahkan kartu ke kotak mana saja, kartu lain otomatis menyesuaikan.
         </p>
       </div>
 

@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { cn } from "@/lib/utils";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   GithubIcon,
   Link01Icon,
+  SparklesIcon,
   TextFontIcon,
 } from "@hugeicons/core-free-icons";
 
@@ -17,27 +19,66 @@ const SIZE_TIERS = [
   {
     size: "1×1",
     label: "Ringkas",
-    className: "text-xl sm:text-2xl font-medium text-white/80",
+    className: "text-xl sm:text-2xl font-medium",
   },
   {
     size: "2×1",
     label: "Horizontal",
-    className: "text-2xl sm:text-3xl font-semibold text-white/90",
+    className: "text-2xl sm:text-3xl font-semibold",
   },
   {
     size: "1×2",
     label: "Vertikal",
-    className: "text-3xl sm:text-4xl font-semibold text-white/95",
+    className: "text-3xl sm:text-4xl font-semibold",
   },
   {
     size: "2×2",
     label: "Sorotan",
-    className: "text-4xl sm:text-5xl font-bold text-white",
+    className: "text-4xl sm:text-5xl font-bold",
   },
 ] as const;
 
+const MORPH_FRAMES: Array<{ width: string; height: string }> = [
+  { width: "calc(50% - 4px)", height: "calc(50% - 4px)" },
+  { width: "100%", height: "calc(50% - 4px)" },
+  { width: "calc(50% - 4px)", height: "100%" },
+  { width: "100%", height: "100%" },
+];
+
 export function FeatureSlabs() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const [activeSizeIdx, setActiveSizeIdx] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      setActiveSizeIdx((prev) => (prev + 1) % SIZE_TIERS.length);
+    }, 1900);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useGSAP(
+    () => {
+      const card =
+        sectionRef.current?.querySelector<HTMLElement>("[data-morph-card]");
+      if (!card) return;
+      const frame = MORPH_FRAMES[activeSizeIdx] ?? MORPH_FRAMES[0];
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.set(card, frame);
+        return;
+      }
+
+      gsap.to(card, {
+        width: frame.width,
+        height: frame.height,
+        duration: 0.56,
+        ease: "elastic.out(1, 0.55)",
+        overwrite: "auto",
+      });
+    },
+    { scope: sectionRef, dependencies: [activeSizeIdx] },
+  );
 
   useGSAP(
     () => {
@@ -81,7 +122,11 @@ export function FeatureSlabs() {
         });
 
         // Move 1: Card A (0,0) -> (2,1)
-        dragLoop.set("[data-demo-cursor]", { opacity: 1, xPercent: 0, yPercent: 0 });
+        dragLoop.set("[data-demo-cursor]", {
+          opacity: 1,
+          xPercent: 0,
+          yPercent: 0,
+        });
         dragLoop.to("[data-demo-cursor]", {
           scale: 0.85,
           duration: 0.14,
@@ -262,21 +307,108 @@ export function FeatureSlabs() {
         data-feature-slab
         className="flex flex-col justify-between gap-6 rounded-3xl bg-[#8A2BE2] p-7 text-white sm:p-10"
       >
-        <ul className="flex flex-col gap-2 sm:gap-2.5">
-          {SIZE_TIERS.map((tier) => (
-            <li
-              key={tier.size}
-              data-size-row
-              className={`font-display leading-tight tracking-tight ${tier.className}`}
-            >
-              <span>{tier.size}</span>{" "}
-              <span className="opacity-70">·</span> {tier.label}
-            </li>
-          ))}
-        </ul>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
+          <ul className="flex flex-col gap-2 sm:gap-2.5">
+            {SIZE_TIERS.map((tier, idx) => {
+              const isActive = idx === activeSizeIdx;
+              return (
+                <li key={tier.size} data-size-row>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSizeIdx(idx)}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-2 rounded-lg text-left font-display leading-tight tracking-tight transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white",
+                      tier.className,
+                      isActive
+                        ? "text-white opacity-100"
+                        : "text-white opacity-45 hover:opacity-80",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-2 shrink-0 rounded-full bg-white transition-transform duration-200",
+                        isActive ? "scale-100" : "scale-0",
+                      )}
+                    />
+                    <span>
+                      {tier.size} <span className="opacity-70">·</span>{" "}
+                      {tier.label}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
 
-        <p className="max-w-[38ch] text-xs leading-relaxed text-white/80 sm:text-sm">
-          Setiap kartu beradaptasi rapi — dari ikon ringkas sampai showcase besar.
+          <div
+            aria-hidden="true"
+            className="mx-auto aspect-square w-[184px] rounded-2xl border border-white/20 bg-white/10 p-2.5 sm:mr-0 sm:ml-auto sm:w-[212px]"
+          >
+            <div className="relative h-full w-full">
+              <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-2">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-dashed border-white/25 bg-white/[0.04]"
+                  />
+                ))}
+              </div>
+
+              <div
+                data-morph-card
+                style={{ width: "calc(50% - 4px)", height: "calc(50% - 4px)" }}
+                className="absolute top-0 left-0 flex flex-col justify-between overflow-hidden rounded-xl bg-white p-3 text-[#171717] shadow-md"
+              >
+                {activeSizeIdx === 0 ? (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <span className="grid size-10 place-items-center rounded-xl bg-[#F3E8FF] text-[#8A2BE2]">
+                      <HugeiconsIcon icon={SparklesIcon} className="size-5" />
+                    </span>
+                  </div>
+                ) : activeSizeIdx === 1 ? (
+                  <div className="flex h-full items-center gap-2.5">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F3E8FF] text-[#8A2BE2]">
+                      <HugeiconsIcon icon={SparklesIcon} className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="h-2.5 w-3/4 rounded-full bg-[#171717]/85" />
+                      <div className="h-2 w-1/2 rounded-full bg-[#171717]/30" />
+                    </div>
+                  </div>
+                ) : activeSizeIdx === 2 ? (
+                  <div className="flex h-full flex-col justify-between">
+                    <span className="grid size-9 place-items-center rounded-xl bg-[#F3E8FF] text-[#8A2BE2]">
+                      <HugeiconsIcon icon={SparklesIcon} className="size-4" />
+                    </span>
+                    <div className="space-y-1.5">
+                      <div className="h-2.5 w-4/5 rounded-full bg-[#171717]/85" />
+                      <div className="h-2 w-full rounded-full bg-[#171717]/30" />
+                      <div className="h-2 w-2/3 rounded-full bg-[#171717]/30" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex h-full flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="grid size-11 place-items-center rounded-xl bg-[#F3E8FF] text-[#8A2BE2]">
+                        <HugeiconsIcon icon={SparklesIcon} className="size-5" />
+                      </span>
+                      <span className="h-5 w-14 rounded-full bg-[#8A2BE2]/15" />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-3 w-3/4 rounded-full bg-[#171717]/85" />
+                      <div className="h-2 w-full rounded-full bg-[#171717]/30" />
+                      <div className="h-2 w-5/6 rounded-full bg-[#171717]/30" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="max-w-[42ch] text-xs leading-relaxed text-white/80 sm:text-sm">
+          Setiap kartu beradaptasi rapi, dari ikon ringkas sampai showcase besar.
         </p>
       </div>
 
