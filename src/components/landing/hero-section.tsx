@@ -648,7 +648,8 @@ export function HeroSection({
   return (
     <section
       ref={heroRef}
-      className="relative flex min-h-[calc(100svh-1.5rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[#8A2BE2]/10 bg-[#F3E8FF] px-5 pt-5 pb-9 text-[#171717] sm:min-h-[calc(100svh-2.5rem)] sm:px-10 sm:pt-7 sm:pb-12 lg:min-h-[calc(100svh-3rem)]"
+      onCopy={(e) => e.preventDefault()}
+      className="relative flex min-h-[calc(100svh-1.5rem)] select-none flex-col justify-between overflow-hidden rounded-3xl border border-[#8A2BE2]/10 bg-[#F3E8FF] px-5 pt-5 pb-9 text-[#171717] sm:min-h-[calc(100svh-2.5rem)] sm:px-10 sm:pt-7 sm:pb-12 lg:min-h-[calc(100svh-3rem)]"
     >
       {/* Subtle playground dot-grid surface */}
       <div
@@ -679,7 +680,7 @@ export function HeroSection({
         {/* 1. Social Link Card (1x1, top-center-left) */}
         <div
           data-float-card
-          className="absolute top-2 left-1 z-20 sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
+          className="absolute top-2 left-1 z-20 touch-none select-none sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
         >
           <div
             data-float-bob
@@ -721,7 +722,7 @@ export function HeroSection({
         {/* 2. Pastel Text Card (2x1, top-right, default crisp white) */}
         <div
           data-float-card
-          className="absolute top-2 right-1 z-20 sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
+          className="absolute top-2 right-1 z-20 touch-none select-none sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
         >
           <div
             data-float-bob
@@ -767,7 +768,7 @@ export function HeroSection({
         {/* 3. Image Showcase Card (1x2 portrait, mid-left, desktop/tablet) */}
         <div
           data-float-card
-          className="absolute top-[24%] left-[8%] z-20 hidden md:block lg:left-[9%]"
+          className="absolute top-[24%] left-[8%] z-20 hidden touch-none select-none md:block lg:left-[9%]"
         >
           <div
             data-float-bob
@@ -821,7 +822,7 @@ export function HeroSection({
         {/* 4. Modular Size Card (Violet, mid-right, default 1x2) */}
         <div
           data-float-card
-          className="absolute top-[35%] right-[5%] z-20 hidden md:block lg:right-[6%]"
+          className="absolute top-[35%] right-[5%] z-20 hidden touch-none select-none md:block lg:right-[6%]"
         >
           <div
             data-float-bob
@@ -865,7 +866,7 @@ export function HeroSection({
         {/* 5. Auto-Save Status Card (2x1 compact, bottom-left, tablet/desktop) */}
         <div
           data-float-card
-          className="absolute bottom-3 left-3 z-20 hidden sm:block md:bottom-[6%] md:left-[10%]"
+          className="absolute bottom-3 left-3 z-20 hidden touch-none select-none sm:block md:bottom-[6%] md:left-[10%]"
         >
           <div
             data-float-bob
@@ -909,7 +910,7 @@ export function HeroSection({
         {/* 6. Public Link Card (2x1 compact, bottom-right, tablet/desktop) */}
         <div
           data-float-card
-          className="absolute right-3 bottom-3 z-20 hidden sm:block md:right-auto md:bottom-[13%] md:left-[50%]"
+          className="absolute right-3 bottom-3 z-20 hidden touch-none select-none sm:block md:right-auto md:bottom-[13%] md:left-[50%]"
         >
           <div
             data-float-bob

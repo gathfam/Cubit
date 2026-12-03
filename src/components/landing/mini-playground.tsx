@@ -389,6 +389,7 @@ function DraggableDemoCard({ item }: { item: BentoItem }) {
       ref={setNodeRef}
       data-bento-card={item.id}
       style={gridStyle}
+      onCopy={(e) => e.preventDefault()}
       {...attributes}
       {...listeners}
       className={cn(
