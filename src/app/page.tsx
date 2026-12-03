@@ -9,6 +9,7 @@ import {
 import { HeroSection } from "@/components/landing/hero-section";
 import { FeatureSlabs } from "@/components/landing/feature-slabs";
 import { MiniPlayground } from "@/components/landing/mini-playground";
+import { ShowcaseSection } from "@/components/landing/showcase-section";
 import { CtaSection } from "@/components/landing/cta-section";
 
 export default function Home() {
@@ -25,6 +26,8 @@ export default function Home() {
       <FeatureSlabs />
 
       <MiniPlayground />
+
+      <ShowcaseSection />
 
       <CtaSection
         ctaActionSlot={

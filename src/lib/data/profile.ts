@@ -1,7 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import { getShowcaseProfileByUsername } from "@/lib/data/showcase-profiles";
 import { Profile } from "@/types/bento";
 
 export async function getProfileByUsername(username: string): Promise<Profile> {
+  const showcase = getShowcaseProfileByUsername(username);
+  if (showcase) {
+    return showcase;
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
