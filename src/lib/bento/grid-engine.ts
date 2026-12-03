@@ -1,4 +1,5 @@
 import type { BentoItem } from "@/types/bento";
+import { MOBILE_COLS } from "./constants";
 
 export interface GridRect {
   x: number;
@@ -287,4 +288,66 @@ export function findBestPhysicalPlacement(
     return { x: bestAny.x, y: bestAny.y };
   }
   return { x: roundedIdealX, y: roundedIdealY };
+}
+
+// ---------------------------------------------------------------------------
+// Layout mobile (2 kolom)
+//
+// Koordinat mobile disimpan terpisah di `content.mobile_grid_x/mobile_grid_y`.
+// Semua fungsi engine di atas membaca `grid_x/grid_y`, jadi view 2 kolom memakai
+// PROYEKSI: salinan item yang `grid_x/grid_y`-nya diisi koordinat mobile. Hasil
+// drop di view itu ditulis balik hanya ke `mobile_grid_*` lewat applyMobileLayout,
+// sehingga layout desktop tidak tersentuh.
+// ---------------------------------------------------------------------------
+
+export function hasMobileLayout(items: BentoItem[]): boolean {
+  return items.some(
+    (item) =>
+      typeof item.content.mobile_grid_x === "number" &&
+      typeof item.content.mobile_grid_y === "number",
+  );
+}
+
+/** Salinan item dengan `grid_x/grid_y` = koordinat mobile (bisa kosong). */
+export function projectMobileLayout(items: BentoItem[]): BentoItem[] {
+  return items.map(
+    (item) =>
+      ({
+        ...item,
+        content: {
+          ...item.content,
+          grid_x: item.content.mobile_grid_x,
+          grid_y: item.content.mobile_grid_y,
+        },
+      }) as BentoItem,
+  );
+}
+
+/**
+ * Item siap render untuk view 2 kolom. Kartu tanpa koordinat mobile ditempatkan
+ * otomatis mengikuti urutan `items` (urutan baca desktop).
+ */
+export function mobileViewOf(items: BentoItem[]): BentoItem[] {
+  return ensureGridPositions(projectMobileLayout(items), MOBILE_COLS);
+}
+
+/**
+ * Tulis koordinat dari hasil view mobile ke `mobile_grid_*` item asli.
+ * `grid_x/grid_y` dan `position_order` (desktop) tidak diubah.
+ */
+export function applyMobileLayout(
+  items: BentoItem[],
+  mobileView: BentoItem[],
+): BentoItem[] {
+  const coords = new Map(
+    mobileView.map((v) => [v.id, { x: v.content.grid_x, y: v.content.grid_y }]),
+  );
+  return items.map((item) => {
+    const c = coords.get(item.id);
+    if (!c || c.x === undefined || c.y === undefined) return item;
+    return {
+      ...item,
+      content: { ...item.content, mobile_grid_x: c.x, mobile_grid_y: c.y },
+    } as BentoItem;
+  });
 }

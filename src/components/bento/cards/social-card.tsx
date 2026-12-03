@@ -5,6 +5,7 @@ import { SocialContent, SocialPlatform } from "@/types/bento";
 import { cn } from "@/lib/utils";
 import { useBentoStore } from "@/stores/bento-stores";
 import { fetchLinkMetadata } from "@/app/[username]/actions";
+import { CONTENT_LIMITS, normalizeHttpUrl } from "@/lib/bento/sanitize";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowUpRight01Icon,
@@ -65,25 +66,30 @@ const PLATFORM_META: Record<SocialPlatform, PlatformMeta> = {
   },
 };
 
-function detectPlatform(url: string): SocialPlatform {
-  const lower = url.toLowerCase();
-  if (lower.includes("github.com")) return "github";
-  if (lower.includes("linkedin.com")) return "linkedin";
-  if (lower.includes("instagram.com")) return "instagram";
-  if (lower.includes("twitter.com") || lower.includes("x.com")) return "twitter";
-  if (lower.includes("youtube.com") || lower.includes("youtu.be"))
-    return "youtube";
-  return "custom";
-}
+const PLATFORM_DOMAINS: Array<[SocialPlatform, string[]]> = [
+  ["github", ["github.com"]],
+  ["linkedin", ["linkedin.com"]],
+  ["instagram", ["instagram.com"]],
+  ["twitter", ["twitter.com", "x.com"]],
+  ["youtube", ["youtube.com", "youtu.be"]],
+];
 
 function getHostname(url: string): string {
-  if (!url.trim()) return "";
-  try {
-    const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    return new URL(normalized).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
+  const normalized = normalizeHttpUrl(url);
+  if (!normalized) return "";
+  return new URL(normalized).hostname.toLowerCase().replace(/^www\./, "");
+}
+
+/** Cocokkan domain persis atau subdomainnya (bukan substring: netflix.com ≠ x.com). */
+function detectPlatform(url: string): SocialPlatform {
+  const host = getHostname(url);
+  if (!host) return "custom";
+  for (const [platform, domains] of PLATFORM_DOMAINS) {
+    if (domains.some((d) => host === d || host.endsWith(`.${d}`))) {
+      return platform;
+    }
   }
+  return "custom";
 }
 
 function LinkBadgeIcon({
@@ -153,9 +159,10 @@ export function SocialCard({
   const [isEditing, setIsEditing] = useState(!content.url);
   const [fetchingMeta, setFetchingMeta] = useState(false);
 
-  const meta = PLATFORM_META[content.platform];
+  const meta = PLATFORM_META[content.platform] ?? PLATFORM_META.custom;
   const isWebLink = content.platform === "custom";
   const hostname = getHostname(content.url);
+  const href = normalizeHttpUrl(content.url);
 
   const title =
     content.custom_title ||
@@ -170,7 +177,6 @@ export function SocialCard({
   function handleUrlChange(nextUrl: string) {
     const detected = detectPlatform(nextUrl);
     updateItemContent(itemId, {
-      ...content,
       url: nextUrl,
       platform: nextUrl.trim() ? detected : content.platform,
     });
@@ -183,9 +189,16 @@ export function SocialCard({
     setFetchingMeta(true);
     try {
       const res = await fetchLinkMetadata(trimmed);
-      if (res.ok) {
+      // Kalau URL sudah diganti selama fetch berjalan, hasil ini basi.
+      const latest = useBentoStore
+        .getState()
+        .items.find((i) => i.id === itemId);
+      if (
+        res.ok &&
+        latest?.type === "social" &&
+        latest.content.url.trim() === trimmed
+      ) {
         updateItemContent(itemId, {
-          ...content,
           platform: "custom",
           url: res.data.url,
           site_title: res.data.title,
@@ -230,6 +243,7 @@ export function SocialCard({
             <input
               type="url"
               value={content.url}
+              maxLength={CONTENT_LIMITS.url}
               onChange={(e) => handleUrlChange(e.target.value)}
               onBlur={(e) => handleFetchWebMeta(e.target.value)}
               placeholder="https://website-kamu.com"
@@ -252,9 +266,9 @@ export function SocialCard({
               <input
                 type="text"
                 value={content.custom_title ?? content.site_title ?? ""}
+                maxLength={CONTENT_LIMITS.custom_title}
                 onChange={(e) =>
                   updateItemContent(itemId, {
-                    ...content,
                     custom_title: e.target.value,
                   })
                 }
@@ -264,9 +278,9 @@ export function SocialCard({
               <input
                 type="text"
                 value={content.site_description ?? ""}
+                maxLength={CONTENT_LIMITS.site_description}
                 onChange={(e) =>
                   updateItemContent(itemId, {
-                    ...content,
                     site_description: e.target.value,
                   })
                 }
@@ -279,9 +293,9 @@ export function SocialCard({
               <input
                 type="text"
                 value={content.username}
+                maxLength={CONTENT_LIMITS.social_username}
                 onChange={(e) =>
                   updateItemContent(itemId, {
-                    ...content,
                     username: e.target.value,
                   })
                 }
@@ -291,9 +305,9 @@ export function SocialCard({
               <input
                 type="text"
                 value={content.custom_title ?? ""}
+                maxLength={CONTENT_LIMITS.custom_title}
                 onChange={(e) =>
                   updateItemContent(itemId, {
-                    ...content,
                     custom_title: e.target.value,
                   })
                 }
@@ -333,13 +347,13 @@ export function SocialCard({
       ) : null}
 
       <a
-        href={content.url || "#"}
+        href={href || "#"}
         draggable={false}
         onDragStart={(e) => {
           if (isOwner) e.preventDefault();
         }}
-        target={content.url ? "_blank" : undefined}
-        rel={content.url ? "noopener noreferrer" : undefined}
+        target={href ? "_blank" : undefined}
+        rel={href ? "noopener noreferrer" : undefined}
         className="flex h-full w-full flex-col justify-between"
       >
         {sizeKey === "1x1" ? (

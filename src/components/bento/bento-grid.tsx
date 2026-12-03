@@ -25,9 +25,11 @@ import {
   findBestPhysicalPlacement,
   findFirstFreeCell,
   getGridRowCount,
+  mobileViewOf,
   resolveGridPlacement,
 } from "@/lib/bento/grid-engine";
 import { BentoItem, BentoItemType } from "@/types/bento";
+import { LAYOUT_COLS, MOBILE_COLS } from "@/lib/bento/constants";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_ROW_HEIGHT_PX,
@@ -97,6 +99,7 @@ export default function BentoGrid({
   const items = useBentoStore((state) => state.items);
   const setItems = useBentoStore((state) => state.setItems);
   const setLayoutItems = useBentoStore((state) => state.setLayoutItems);
+  const setMobileLayout = useBentoStore((state) => state.setMobileLayout);
   const addItem = useBentoStore((state) => state.addItem);
   const syncedProfileId = useBentoStore((state) => state.syncedProfileId);
   const previewMode = useBentoStore((state) => state.previewMode);
@@ -153,11 +156,17 @@ export default function BentoGrid({
 
   const displayItems = syncedProfileId === profileId ? items : initialItems;
   const isMobilePreview = isOwner && previewMode === "mobile";
-  const cols = isMobilePreview || !isDesktop ? 2 : 4;
+  const isMobileView = isMobilePreview || !isDesktop;
+  const cols = isMobileView ? MOBILE_COLS : LAYOUT_COLS;
 
+  // View 2 kolom memakai proyeksi layout mobile (`mobile_grid_*`), jadi semua
+  // koordinat di baseItems/renderedItems berada di ruang kolom view yang aktif.
   const baseItems = useMemo(
-    () => ensureGridPositions(displayItems, cols),
-    [displayItems, cols],
+    () =>
+      isMobileView
+        ? mobileViewOf(displayItems)
+        : ensureGridPositions(displayItems, LAYOUT_COLS),
+    [displayItems, isMobileView],
   );
 
   const renderedItems = useMemo(() => {
@@ -480,16 +489,28 @@ export default function BentoGrid({
       return;
 
     if (paletteType) {
-      addItem(paletteType, profileId, target);
+      addItem(
+        paletteType,
+        profileId,
+        target,
+        isMobileView ? "mobile" : "desktop",
+      );
       return;
     }
 
     if (cardId && snapshot) {
       const dragged = snapshot.find((i) => i.id === cardId);
       if (dragged) {
-        setLayoutItems(
-          resolveGridPlacement(snapshot, dragged, target.x, target.y, cols),
+        const resolved = resolveGridPlacement(
+          snapshot,
+          dragged,
+          target.x,
+          target.y,
+          cols,
         );
+        // Drop di view mobile hanya mengubah layout mobile, dan sebaliknya.
+        if (isMobileView) setMobileLayout(resolved);
+        else setLayoutItems(resolved);
         dropSeqRef.current += 1;
         setLastDropped({ id: cardId, seq: dropSeqRef.current });
       }
