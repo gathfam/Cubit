@@ -99,26 +99,33 @@ interface CardPhysicsState {
   lastBumpAt: number;
 }
 
-const COLLISION_GAP = 10;
-const FRICTION = 0.86;
-const WALL_BOUNCE = -0.3;
-const HERO_PAD = 12;
-const SOLVER_PASSES = 3;
+const COLLISION_GAP = 6;
+const FRICTION = 0.88;
+const WALL_BOUNCE = -0.35;
+const RESTITUTION = 0.72;
+const SOLVER_PASSES = 6;
 
-function clampCardToHero(
+function clampCardToBounds(
   el: HTMLElement,
   nextX: number,
   nextY: number,
-  heroRect: DOMRect,
-): { x: number; y: number; hitX: boolean; hitY: boolean } {
+  boundsRect: DOMRect,
+): {
+  x: number;
+  y: number;
+  movedX: number;
+  movedY: number;
+  hitX: boolean;
+  hitY: boolean;
+} {
   const curX = Number(gsap.getProperty(el, "x")) || 0;
   const curY = Number(gsap.getProperty(el, "y")) || 0;
   const rect = el.getBoundingClientRect();
 
-  const minX = heroRect.left + HERO_PAD - (rect.left - curX);
-  const maxX = heroRect.right - HERO_PAD - (rect.right - curX);
-  const minY = heroRect.top + HERO_PAD - (rect.top - curY);
-  const maxY = heroRect.bottom - HERO_PAD - (rect.bottom - curY);
+  const minX = boundsRect.left - (rect.left - curX);
+  const maxX = boundsRect.right - (rect.right - curX);
+  const minY = boundsRect.top - (rect.top - curY);
+  const maxY = boundsRect.bottom - (rect.bottom - curY);
 
   let x = nextX;
   let y = nextY;
@@ -133,6 +140,9 @@ function clampCardToHero(
       x = maxX;
       hitX = true;
     }
+  } else {
+    x = curX;
+    hitX = true;
   }
 
   if (maxY >= minY) {
@@ -143,35 +153,78 @@ function clampCardToHero(
       y = maxY;
       hitY = true;
     }
+  } else {
+    y = curY;
+    hitY = true;
   }
 
-  return { x, y, hitX, hitY };
+  return {
+    x,
+    y,
+    movedX: x - curX,
+    movedY: y - curY,
+    hitX,
+    hitY,
+  };
 }
 
-function triggerBumpFeedback(
+function moveCardBy(
+  el: HTMLElement,
+  dx: number,
+  dy: number,
+  boundsRect: DOMRect,
+): { movedX: number; movedY: number; hitX: boolean; hitY: boolean } {
+  const curX = Number(gsap.getProperty(el, "x")) || 0;
+  const curY = Number(gsap.getProperty(el, "y")) || 0;
+  const clamped = clampCardToBounds(el, curX + dx, curY + dy, boundsRect);
+  gsap.set(el, { x: clamped.x, y: clamped.y });
+  return {
+    movedX: clamped.movedX,
+    movedY: clamped.movedY,
+    hitX: clamped.hitX,
+    hitY: clamped.hitY,
+  };
+}
+
+function triggerImpactEffect(
   el: HTMLElement,
   state: CardPhysicsState,
   dirX: number,
   dirY: number,
   reducedMotion: boolean,
+  isStrongImpact: boolean,
 ) {
   if (reducedMotion) return;
   const now = performance.now();
-  if (now - state.lastBumpAt < 220) return;
+  if (now - state.lastBumpAt < 180) return;
   state.lastBumpAt = now;
 
   const bobEl = el.querySelector<HTMLElement>("[data-float-bob]");
   if (!bobEl) return;
 
-  const tilt = dirX !== 0 ? dirX * 3 : dirY * 2;
+  const endScale = state.isDragging ? 1.04 : 1;
+  const squashX = dirX !== 0 ? (isStrongImpact ? 0.91 : 0.95) : 1.06;
+  const squashY = dirY !== 0 ? (isStrongImpact ? 0.91 : 0.95) : 1.06;
+  const tilt = dirX !== 0 ? dirX * (isStrongImpact ? 4 : 2.5) : dirY * 3;
+
   gsap.fromTo(
     bobEl,
-    { scale: 0.96, rotate: tilt },
     {
-      scale: 1,
+      scaleX: squashX,
+      scaleY: squashY,
+      rotate: tilt,
+      boxShadow: isStrongImpact
+        ? "0 0 0 3px rgba(138, 43, 226, 0.38), 0 12px 24px -8px rgba(23, 23, 23, 0.16)"
+        : "0 0 0 2px rgba(138, 43, 226, 0.24)",
+    },
+    {
+      scaleX: endScale,
+      scaleY: endScale,
       rotate: 0,
+      boxShadow: "0 0 0 0px rgba(138, 43, 226, 0)",
       duration: 0.45,
-      ease: "elastic.out(1.1, 0.45)",
+      ease: "elastic.out(1.25, 0.4)",
+      clearProps: "boxShadow",
       overwrite: "auto",
     },
   );
@@ -183,6 +236,7 @@ export function HeroSection({
   navAuthSlot: React.ReactNode;
 }) {
   const heroRef = useRef<HTMLElement | null>(null);
+  const boundsRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -226,10 +280,280 @@ export function HeroSection({
         });
       }
 
+      const resolveAllCollisions = (syncActive: boolean) => {
+        const boundsEl = boundsRef.current ?? heroRef.current;
+        if (!boundsEl) return;
+        const boundsRect = boundsEl.getBoundingClientRect();
+        const activeCards = cardEls.filter(
+          (el) => el.offsetWidth > 0 && el.offsetHeight > 0,
+        );
+        const touched = new Set<HTMLElement>();
+
+        for (let pass = 0; pass < SOLVER_PASSES; pass += 1) {
+          let anyCollision = false;
+
+          for (let i = 0; i < activeCards.length; i += 1) {
+            for (let j = i + 1; j < activeCards.length; j += 1) {
+              const a = activeCards[i];
+              const b = activeCards[j];
+              const sa = physicsMap.get(a);
+              const sb = physicsMap.get(b);
+              if (!sa || !sb) continue;
+
+              const ra = a.getBoundingClientRect();
+              const rb = b.getBoundingClientRect();
+
+              const overlapX =
+                Math.min(ra.right, rb.right) -
+                Math.max(ra.left, rb.left) +
+                COLLISION_GAP;
+              const overlapY =
+                Math.min(ra.bottom, rb.bottom) -
+                Math.max(ra.top, rb.top) +
+                COLLISION_GAP;
+
+              if (overlapX <= 0.1 || overlapY <= 0.1) continue;
+              anyCollision = true;
+
+              const aCenterX = (ra.left + ra.right) / 2;
+              const aCenterY = (ra.top + ra.bottom) / 2;
+              const bCenterX = (rb.left + rb.right) / 2;
+              const bCenterY = (rb.top + rb.bottom) / 2;
+
+              const pushX = overlapX < overlapY;
+              const sign = pushX
+                ? bCenterX >= aCenterX
+                  ? 1
+                  : -1
+                : bCenterY >= aCenterY
+                  ? 1
+                  : -1;
+              const pen = pushX ? overlapX : overlapY;
+
+              const aActive = sa.isDragging || sa.isThrowing;
+              const bActive = sb.isDragging || sb.isThrowing;
+
+              if (aActive && !bActive) {
+                const resB = moveCardBy(
+                  b,
+                  pushX ? sign * pen : 0,
+                  pushX ? 0 : sign * pen,
+                  boundsRect,
+                );
+                touched.add(b);
+
+                const movedB = pushX ? resB.movedX : resB.movedY;
+                const leftover = pen - Math.abs(movedB);
+
+                // If B is pinned against a wall or stack, push A back so zero overlap occurs
+                if (leftover > 0.25) {
+                  moveCardBy(
+                    a,
+                    pushX ? -sign * leftover : 0,
+                    pushX ? 0 : -sign * leftover,
+                    boundsRect,
+                  );
+                  touched.add(a);
+                }
+
+                const hitWall = pushX ? resB.hitX : resB.hitY;
+                const activeSpeed = pushX ? sa.dragVx : sa.dragVy;
+                const impulse =
+                  sign *
+                  Math.min(
+                    18,
+                    Math.max(4.5, pen * 0.65 + Math.abs(activeSpeed) * 0.55),
+                  );
+                if (pushX) {
+                  sb.vx = hitWall ? impulse * WALL_BOUNCE : impulse;
+                  if (hitWall) {
+                    const spaceDown = boundsRect.bottom - rb.bottom;
+                    const spaceUp = rb.top - boundsRect.top;
+                    sb.vy += spaceDown >= spaceUp ? 3.5 : -3.5;
+                  }
+                } else {
+                  sb.vy = hitWall ? impulse * WALL_BOUNCE : impulse;
+                  if (hitWall) {
+                    const spaceRight = boundsRect.right - rb.right;
+                    const spaceLeft = rb.left - boundsRect.left;
+                    sb.vx += spaceRight >= spaceLeft ? 3.5 : -3.5;
+                  }
+                }
+
+                triggerImpactEffect(
+                  b,
+                  sb,
+                  pushX ? sign : 0,
+                  pushX ? 0 : sign,
+                  reducedMotion,
+                  true,
+                );
+                triggerImpactEffect(
+                  a,
+                  sa,
+                  pushX ? -sign : 0,
+                  pushX ? 0 : -sign,
+                  reducedMotion,
+                  false,
+                );
+              } else if (bActive && !aActive) {
+                const resA = moveCardBy(
+                  a,
+                  pushX ? -sign * pen : 0,
+                  pushX ? 0 : -sign * pen,
+                  boundsRect,
+                );
+                touched.add(a);
+
+                const movedA = pushX ? resA.movedX : resA.movedY;
+                const leftover = pen - Math.abs(movedA);
+
+                if (leftover > 0.25) {
+                  moveCardBy(
+                    b,
+                    pushX ? sign * leftover : 0,
+                    pushX ? 0 : sign * leftover,
+                    boundsRect,
+                  );
+                  touched.add(b);
+                }
+
+                const hitWall = pushX ? resA.hitX : resA.hitY;
+                const activeSpeed = pushX ? sb.dragVx : sb.dragVy;
+                const impulse =
+                  -sign *
+                  Math.min(
+                    18,
+                    Math.max(4.5, pen * 0.65 + Math.abs(activeSpeed) * 0.55),
+                  );
+                if (pushX) {
+                  sa.vx = hitWall ? impulse * WALL_BOUNCE : impulse;
+                  if (hitWall) {
+                    const spaceDown = boundsRect.bottom - ra.bottom;
+                    const spaceUp = ra.top - boundsRect.top;
+                    sa.vy += spaceDown >= spaceUp ? 3.5 : -3.5;
+                  }
+                } else {
+                  sa.vy = hitWall ? impulse * WALL_BOUNCE : impulse;
+                  if (hitWall) {
+                    const spaceRight = boundsRect.right - ra.right;
+                    const spaceLeft = ra.left - boundsRect.left;
+                    sa.vx += spaceRight >= spaceLeft ? 3.5 : -3.5;
+                  }
+                }
+
+                triggerImpactEffect(
+                  a,
+                  sa,
+                  pushX ? -sign : 0,
+                  pushX ? 0 : -sign,
+                  reducedMotion,
+                  true,
+                );
+                triggerImpactEffect(
+                  b,
+                  sb,
+                  pushX ? sign : 0,
+                  pushX ? 0 : sign,
+                  reducedMotion,
+                  false,
+                );
+              } else {
+                const half = pen * 0.5;
+                const resA = moveCardBy(
+                  a,
+                  pushX ? -sign * half : 0,
+                  pushX ? 0 : -sign * half,
+                  boundsRect,
+                );
+                const resB = moveCardBy(
+                  b,
+                  pushX ? sign * half : 0,
+                  pushX ? 0 : sign * half,
+                  boundsRect,
+                );
+                touched.add(a);
+                touched.add(b);
+
+                const movedA = Math.abs(pushX ? resA.movedX : resA.movedY);
+                const movedB = Math.abs(pushX ? resB.movedX : resB.movedY);
+                const leftoverA = half - movedA;
+                const leftoverB = half - movedB;
+
+                if (leftoverA > 0.25) {
+                  moveCardBy(
+                    b,
+                    pushX ? sign * leftoverA : 0,
+                    pushX ? 0 : sign * leftoverA,
+                    boundsRect,
+                  );
+                } else if (leftoverB > 0.25) {
+                  moveCardBy(
+                    a,
+                    pushX ? -sign * leftoverB : 0,
+                    pushX ? 0 : -sign * leftoverB,
+                    boundsRect,
+                  );
+                }
+
+                if (!aActive && !bActive) {
+                  if (pushX) {
+                    const relV = (sa.vx - sb.vx) * sign;
+                    if (relV > 0) {
+                      const impulse = relV * RESTITUTION;
+                      sa.vx -= sign * impulse;
+                      sb.vx += sign * impulse;
+                    } else {
+                      sa.vx -= sign * Math.min(4, half * 0.35);
+                      sb.vx += sign * Math.min(4, half * 0.35);
+                    }
+                  } else {
+                    const relV = (sa.vy - sb.vy) * sign;
+                    if (relV > 0) {
+                      const impulse = relV * RESTITUTION;
+                      sa.vy -= sign * impulse;
+                      sb.vy += sign * impulse;
+                    } else {
+                      sa.vy -= sign * Math.min(4, half * 0.35);
+                      sb.vy += sign * Math.min(4, half * 0.35);
+                    }
+                  }
+
+                  triggerImpactEffect(
+                    a,
+                    sa,
+                    pushX ? -sign : 0,
+                    pushX ? 0 : -sign,
+                    reducedMotion,
+                    false,
+                  );
+                  triggerImpactEffect(
+                    b,
+                    sb,
+                    pushX ? sign : 0,
+                    pushX ? 0 : sign,
+                    reducedMotion,
+                    false,
+                  );
+                }
+              }
+            }
+          }
+
+          if (!anyCollision) break;
+        }
+
+        for (const el of touched) {
+          const st = physicsMap.get(el);
+          if (st && (st.isDragging || st.isThrowing) && !syncActive) continue;
+          Draggable.get(el)?.update();
+        }
+      };
+
       const draggables = Draggable.create("[data-float-card]", {
         type: "x,y",
-        bounds: heroRef.current ?? undefined,
-        edgeResistance: 0.72,
+        bounds: boundsRef.current ?? heroRef.current ?? undefined,
+        edgeResistance: 1,
         inertia: !reducedMotion,
         zIndexBoost: true,
         dragClickables: false,
@@ -262,6 +586,7 @@ export function HeroSection({
             st.dragVx = this.deltaX;
             st.dragVy = this.deltaY;
           }
+          resolveAllCollisions(true);
         },
         onRelease(this: Draggable) {
           const el = this.target as HTMLElement;
@@ -271,6 +596,7 @@ export function HeroSection({
             st.dragVx = 0;
             st.dragVy = 0;
           }
+          resolveAllCollisions(true);
           if (reducedMotion) return;
           const bobEl = el.querySelector("[data-float-bob]");
           if (!bobEl) return;
@@ -288,6 +614,7 @@ export function HeroSection({
             st.dragVx = this.deltaX;
             st.dragVy = this.deltaY;
           }
+          resolveAllCollisions(true);
         },
         onThrowComplete(this: Draggable) {
           const st = physicsMap.get(this.target as HTMLElement);
@@ -296,18 +623,18 @@ export function HeroSection({
             st.dragVx = 0;
             st.dragVy = 0;
           }
+          resolveAllCollisions(true);
         },
       });
 
       const tickPhysics = () => {
-        const heroEl = heroRef.current;
-        if (!heroEl) return;
-        const heroRect = heroEl.getBoundingClientRect();
+        const boundsEl = boundsRef.current ?? heroRef.current;
+        if (!boundsEl) return;
+        const boundsRect = boundsEl.getBoundingClientRect();
         const activeCards = cardEls.filter(
           (el) => el.offsetWidth > 0 && el.offsetHeight > 0,
         );
 
-        // Step 1: Integrate pushed velocity on passive cards
         for (const el of activeCards) {
           const st = physicsMap.get(el);
           if (!st || st.isDragging || st.isThrowing) continue;
@@ -319,11 +646,11 @@ export function HeroSection({
 
           const curX = Number(gsap.getProperty(el, "x")) || 0;
           const curY = Number(gsap.getProperty(el, "y")) || 0;
-          const clamped = clampCardToHero(
+          const clamped = clampCardToBounds(
             el,
             curX + st.vx,
             curY + st.vy,
-            heroRect,
+            boundsRect,
           );
 
           if (clamped.hitX) st.vx *= WALL_BOUNCE;
@@ -335,149 +662,7 @@ export function HeroSection({
           Draggable.get(el)?.update();
         }
 
-        // Step 2: 3-pass AABB overlap & momentum push solver
-        for (let pass = 0; pass < SOLVER_PASSES; pass += 1) {
-          for (let i = 0; i < activeCards.length; i += 1) {
-            for (let j = i + 1; j < activeCards.length; j += 1) {
-              const a = activeCards[i];
-              const b = activeCards[j];
-              const sa = physicsMap.get(a);
-              const sb = physicsMap.get(b);
-              if (!sa || !sb) continue;
-
-              const ra = a.getBoundingClientRect();
-              const rb = b.getBoundingClientRect();
-
-              const overlapX =
-                Math.min(ra.right, rb.right) -
-                Math.max(ra.left, rb.left) +
-                COLLISION_GAP;
-              const overlapY =
-                Math.min(ra.bottom, rb.bottom) -
-                Math.max(ra.top, rb.top) +
-                COLLISION_GAP;
-
-              if (overlapX <= 0 || overlapY <= 0) continue;
-
-              const aCenterX = (ra.left + ra.right) / 2;
-              const aCenterY = (ra.top + ra.bottom) / 2;
-              const bCenterX = (rb.left + rb.right) / 2;
-              const bCenterY = (rb.top + rb.bottom) / 2;
-
-              const pushX = overlapX < overlapY;
-              const sign = pushX
-                ? bCenterX >= aCenterX
-                  ? 1
-                  : -1
-                : bCenterY >= aCenterY
-                  ? 1
-                  : -1;
-              const pen = pushX ? overlapX : overlapY;
-
-              const aActive = sa.isDragging || sa.isThrowing;
-              const bActive = sb.isDragging || sb.isThrowing;
-
-              if (aActive && !bActive) {
-                const bx = Number(gsap.getProperty(b, "x")) || 0;
-                const by = Number(gsap.getProperty(b, "y")) || 0;
-                const clamped = clampCardToHero(
-                  b,
-                  bx + (pushX ? sign * pen : 0),
-                  by + (pushX ? 0 : sign * pen),
-                  heroRect,
-                );
-                gsap.set(b, { x: clamped.x, y: clamped.y });
-                const speed = pushX ? sa.dragVx : sa.dragVy;
-                const impulse =
-                  sign *
-                  Math.min(11, pen * 0.45 + Math.abs(speed) * 0.35);
-                if (pushX) sb.vx = impulse;
-                else sb.vy = impulse;
-                Draggable.get(b)?.update();
-                triggerBumpFeedback(
-                  b,
-                  sb,
-                  pushX ? sign : 0,
-                  pushX ? 0 : sign,
-                  reducedMotion,
-                );
-              } else if (bActive && !aActive) {
-                const ax = Number(gsap.getProperty(a, "x")) || 0;
-                const ay = Number(gsap.getProperty(a, "y")) || 0;
-                const clamped = clampCardToHero(
-                  a,
-                  ax - (pushX ? sign * pen : 0),
-                  ay - (pushX ? 0 : sign * pen),
-                  heroRect,
-                );
-                gsap.set(a, { x: clamped.x, y: clamped.y });
-                const speed = pushX ? sb.dragVx : sb.dragVy;
-                const impulse =
-                  -sign *
-                  Math.min(11, pen * 0.45 + Math.abs(speed) * 0.35);
-                if (pushX) sa.vx = impulse;
-                else sa.vy = impulse;
-                Draggable.get(a)?.update();
-                triggerBumpFeedback(
-                  a,
-                  sa,
-                  pushX ? -sign : 0,
-                  pushX ? 0 : -sign,
-                  reducedMotion,
-                );
-              } else if (!aActive && !bActive) {
-                const half = pen * 0.5;
-                const ax = Number(gsap.getProperty(a, "x")) || 0;
-                const ay = Number(gsap.getProperty(a, "y")) || 0;
-                const bx = Number(gsap.getProperty(b, "x")) || 0;
-                const by = Number(gsap.getProperty(b, "y")) || 0;
-
-                const ca = clampCardToHero(
-                  a,
-                  ax - (pushX ? sign * half : 0),
-                  ay - (pushX ? 0 : sign * half),
-                  heroRect,
-                );
-                const cb = clampCardToHero(
-                  b,
-                  bx + (pushX ? sign * half : 0),
-                  by + (pushX ? 0 : sign * half),
-                  heroRect,
-                );
-
-                gsap.set(a, { x: ca.x, y: ca.y });
-                gsap.set(b, { x: cb.x, y: cb.y });
-
-                if (pushX) {
-                  const avg = (sa.vx + sb.vx) * 0.5;
-                  sa.vx = avg - sign * Math.min(5, half * 0.35);
-                  sb.vx = avg + sign * Math.min(5, half * 0.35);
-                } else {
-                  const avg = (sa.vy + sb.vy) * 0.5;
-                  sa.vy = avg - sign * Math.min(5, half * 0.35);
-                  sb.vy = avg + sign * Math.min(5, half * 0.35);
-                }
-
-                Draggable.get(a)?.update();
-                Draggable.get(b)?.update();
-                triggerBumpFeedback(
-                  a,
-                  sa,
-                  pushX ? -sign : 0,
-                  pushX ? 0 : -sign,
-                  reducedMotion,
-                );
-                triggerBumpFeedback(
-                  b,
-                  sb,
-                  pushX ? sign : 0,
-                  pushX ? 0 : sign,
-                  reducedMotion,
-                );
-              }
-            }
-          }
-        }
+        resolveAllCollisions(false);
       };
 
       gsap.ticker.add(tickPhysics);
@@ -651,6 +836,13 @@ export function HeroSection({
       onCopy={(e) => e.preventDefault()}
       className="relative flex min-h-[calc(100svh-1.5rem)] select-none flex-col justify-between overflow-hidden rounded-3xl border border-[#8A2BE2]/10 bg-[#F3E8FF] px-5 pt-5 pb-9 text-[#171717] sm:min-h-[calc(100svh-2.5rem)] sm:px-10 sm:pt-7 sm:pb-12 lg:min-h-[calc(100svh-3rem)]"
     >
+      {/* Playable drag bounds: 4px side/bottom padding + header clearance on top */}
+      <div
+        ref={boundsRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-1 top-16 bottom-1 sm:top-[4.5rem]"
+      />
+
       {/* Subtle playground dot-grid surface */}
       <div
         aria-hidden="true"
@@ -680,7 +872,7 @@ export function HeroSection({
         {/* 1. Social Link Card (1x1, top-center-left) */}
         <div
           data-float-card
-          className="absolute top-2 left-1 z-20 touch-none select-none sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
+          className="absolute top-3 left-1 z-20 touch-none select-none sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
         >
           <div
             data-float-bob
@@ -722,7 +914,7 @@ export function HeroSection({
         {/* 2. Pastel Text Card (2x1, top-right, default crisp white) */}
         <div
           data-float-card
-          className="absolute top-2 right-1 z-20 touch-none select-none sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
+          className="absolute top-3 right-1 z-20 touch-none select-none sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
         >
           <div
             data-float-bob
