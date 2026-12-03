@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import gsap from "gsap";
 import { Draggable } from "gsap/Draggable";
 import { InertiaPlugin } from "gsap/InertiaPlugin";
@@ -849,34 +848,19 @@ export function HeroSection({
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(138,43,226,0.13)_1.25px,transparent_1.25px)] [background-size:28px_28px] opacity-75"
       />
 
-      <header className="relative z-30 flex items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-xl py-1 pr-2 transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] motion-reduce:transition-none"
-        >
-          <span
-            aria-hidden="true"
-            className="grid size-7 place-items-center rounded-xl bg-[#8A2BE2] shadow-xs"
-          >
-            <span className="size-2.5 rounded-sm bg-white" />
-          </span>
-          <span className="font-display text-xl font-bold tracking-tight">
-            Cubit
-          </span>
-        </Link>
-
+      <header className="relative z-30 flex items-center justify-end gap-3">
         {navAuthSlot}
       </header>
 
-      <div className="relative z-10 mx-auto my-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center py-36 text-center sm:py-28">
+      <div className="relative z-10 mx-auto my-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center py-44 text-center sm:py-28">
         {/* 1. Social Link Card (1x1, top-center-left) */}
         <div
           data-float-card
-          className="absolute top-3 left-1 z-20 touch-none select-none sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
+          className="absolute top-[10%] left-2 z-20 touch-none select-none sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
         >
           <div
             data-float-bob
-            className="flex size-[118px] flex-col justify-between rounded-2xl border border-black/10 bg-white p-3 text-left shadow-sm sm:size-[136px] sm:p-3.5"
+            className="flex size-[100px] flex-col justify-between rounded-2xl border border-black/10 bg-white p-2.5 text-left shadow-sm sm:size-[136px] sm:p-3.5"
           >
             <div className="flex items-start justify-between gap-2">
               <span
@@ -914,18 +898,18 @@ export function HeroSection({
         {/* 2. Pastel Text Card (2x1, top-right, default crisp white) */}
         <div
           data-float-card
-          className="absolute top-3 right-1 z-20 touch-none select-none sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
+          className="absolute top-[12%] right-2 z-20 touch-none select-none sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
         >
           <div
             data-float-bob
             style={{ backgroundColor: noteBgHex }}
-            className="flex h-[112px] w-[196px] flex-col justify-between rounded-2xl border border-black/10 p-3 text-left shadow-sm transition-colors duration-200 sm:h-[124px] sm:w-[244px] sm:p-3.5"
+            className="flex h-[100px] w-[178px] flex-col justify-between rounded-2xl border border-black/10 p-2.5 text-left shadow-sm transition-colors duration-200 sm:h-[124px] sm:w-[244px] sm:p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#171717]/65">
+              <span className="truncate text-[10px] font-semibold text-[#171717]/65 sm:text-[11px]">
                 Catatan Pastel
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 {HERO_COLOR_PRESETS.map((preset) => {
                   const active =
                     noteBgHex.toUpperCase() === preset.bgHex.toUpperCase();
@@ -938,7 +922,7 @@ export function HeroSection({
                       aria-label={`Pilih warna ${preset.label}`}
                       style={{ backgroundColor: preset.bgHex }}
                       className={cn(
-                        "size-3.5 cursor-pointer rounded-full border border-black/20 transition-transform active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2]",
+                        "size-3 cursor-pointer rounded-full border border-black/20 transition-transform active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2] sm:size-3.5",
                         active && "scale-110 ring-2 ring-[#8A2BE2] ring-offset-1",
                       )}
                     />
@@ -1055,14 +1039,14 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* 5. Auto-Save Status Card (2x1 compact, bottom-left, tablet/desktop) */}
+        {/* 5. Auto-Save Status Card (2x1 compact, bottom-left) */}
         <div
           data-float-card
-          className="absolute bottom-3 left-3 z-20 hidden touch-none select-none sm:block md:bottom-[6%] md:left-[10%]"
+          className="absolute bottom-[17%] left-2 z-20 touch-none select-none sm:bottom-3 sm:left-3 md:bottom-[6%] md:left-[10%]"
         >
           <div
             data-float-bob
-            className="flex h-[90px] w-[224px] items-center justify-between gap-3 rounded-2xl border border-black/10 bg-[#ECFDF5] px-3.5 py-3 text-left shadow-sm"
+            className="flex h-[68px] w-[176px] items-center justify-between gap-2 rounded-2xl border border-black/10 bg-[#ECFDF5] px-2.5 py-2 text-left shadow-sm sm:h-[90px] sm:w-[224px] sm:gap-3 sm:px-3.5 sm:py-3"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -1099,14 +1083,14 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* 6. Public Link Card (2x1 compact, bottom-right, tablet/desktop) */}
+        {/* 6. Public Link Card (2x1 compact, bottom-right) */}
         <div
           data-float-card
-          className="absolute right-3 bottom-3 z-20 hidden touch-none select-none sm:block md:right-auto md:bottom-[13%] md:left-[50%]"
+          className="absolute right-2 bottom-0 z-20 touch-none select-none sm:right-3 sm:bottom-3 md:right-auto md:bottom-[13%] md:left-[50%]"
         >
           <div
             data-float-bob
-            className="flex h-[90px] w-[224px] items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-3.5 py-3 text-left shadow-sm"
+            className="flex h-[68px] w-[184px] items-center justify-between gap-2 rounded-2xl border border-black/10 bg-white px-2.5 py-2 text-left shadow-sm sm:h-[90px] sm:w-[224px] sm:gap-3 sm:px-3.5 sm:py-3"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#F3E8FF] text-[#8A2BE2]">
@@ -1157,7 +1141,7 @@ export function HeroSection({
           data-hero-sub
           className="relative z-10 max-w-md text-balance text-center text-sm leading-relaxed text-[#171717]/75 sm:text-lg"
         >
-          Susun portofolio bento-mu. Tinggal cubit, geser, jadi.
+          Susun portfolio-mu. Tinggal cubit, geser, jadi.
         </p>
       </div>
 

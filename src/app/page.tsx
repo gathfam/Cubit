@@ -35,7 +35,7 @@ export default function Home() {
       />
 
       <footer className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2 pb-4 text-xs text-muted-foreground">
-        <span>© 2026 Cubit · Bento Portfolio Builder</span>
+        <span>© 2026 Cubit · Portfolio Builder</span>
         <div className="flex items-center gap-3">
           <Link href="/login" className="transition-colors hover:text-foreground">
             Masuk

@@ -22,9 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cubit | Bento Portfolio Builder",
+  title: "Cubit | Portfolio Builder",
   description:
-    "Susun portofolio bento interaktifmu. Tinggal cubit, geser, dan bagikan lewat satu tautan.",
+    "Susun portfolio interaktifmu. Tinggal cubit, geser, dan bagikan lewat satu tautan.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

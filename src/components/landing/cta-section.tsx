@@ -54,7 +54,7 @@ export function CtaSection({
         </h2>
         <p className="max-w-lg text-sm leading-relaxed text-[#171717]/75 sm:text-base">
           Klaim username unikmu sekarang, susun kartu sesukamu, dan bagikan
-          halaman bento yang rapi di desktop maupun HP.
+          halaman profil yang rapi di desktop maupun HP.
         </p>
       </div>
 

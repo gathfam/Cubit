@@ -850,7 +850,7 @@ export function MiniPlayground() {
       >
         <div
           ref={gridRef}
-          aria-label="Contoh grid bento interaktif"
+          aria-label="Contoh grid interaktif"
           className="relative grid grid-cols-2 grid-rows-[repeat(3,7.5rem)] gap-3 overflow-hidden lg:grid-cols-4"
         >
           {isAnyDragging
