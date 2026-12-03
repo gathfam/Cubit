@@ -89,6 +89,94 @@ const SIZE_OPTIONS = [
   { label: "1×2", width: 138, height: 196 },
 ] as const;
 
+interface CardPhysicsState {
+  vx: number;
+  vy: number;
+  isDragging: boolean;
+  isThrowing: boolean;
+  dragVx: number;
+  dragVy: number;
+  lastBumpAt: number;
+}
+
+const COLLISION_GAP = 10;
+const FRICTION = 0.86;
+const WALL_BOUNCE = -0.3;
+const HERO_PAD = 12;
+const SOLVER_PASSES = 3;
+
+function clampCardToHero(
+  el: HTMLElement,
+  nextX: number,
+  nextY: number,
+  heroRect: DOMRect,
+): { x: number; y: number; hitX: boolean; hitY: boolean } {
+  const curX = Number(gsap.getProperty(el, "x")) || 0;
+  const curY = Number(gsap.getProperty(el, "y")) || 0;
+  const rect = el.getBoundingClientRect();
+
+  const minX = heroRect.left + HERO_PAD - (rect.left - curX);
+  const maxX = heroRect.right - HERO_PAD - (rect.right - curX);
+  const minY = heroRect.top + HERO_PAD - (rect.top - curY);
+  const maxY = heroRect.bottom - HERO_PAD - (rect.bottom - curY);
+
+  let x = nextX;
+  let y = nextY;
+  let hitX = false;
+  let hitY = false;
+
+  if (maxX >= minX) {
+    if (x < minX) {
+      x = minX;
+      hitX = true;
+    } else if (x > maxX) {
+      x = maxX;
+      hitX = true;
+    }
+  }
+
+  if (maxY >= minY) {
+    if (y < minY) {
+      y = minY;
+      hitY = true;
+    } else if (y > maxY) {
+      y = maxY;
+      hitY = true;
+    }
+  }
+
+  return { x, y, hitX, hitY };
+}
+
+function triggerBumpFeedback(
+  el: HTMLElement,
+  state: CardPhysicsState,
+  dirX: number,
+  dirY: number,
+  reducedMotion: boolean,
+) {
+  if (reducedMotion) return;
+  const now = performance.now();
+  if (now - state.lastBumpAt < 220) return;
+  state.lastBumpAt = now;
+
+  const bobEl = el.querySelector<HTMLElement>("[data-float-bob]");
+  if (!bobEl) return;
+
+  const tilt = dirX !== 0 ? dirX * 3 : dirY * 2;
+  gsap.fromTo(
+    bobEl,
+    { scale: 0.96, rotate: tilt },
+    {
+      scale: 1,
+      rotate: 0,
+      duration: 0.45,
+      ease: "elastic.out(1.1, 0.45)",
+      overwrite: "auto",
+    },
+  );
+}
+
 export function HeroSection({
   navAuthSlot,
 }: {
@@ -99,9 +187,9 @@ export function HeroSection({
   const copyTimerRef = useRef<number | null>(null);
 
   const [socialIdx, setSocialIdx] = useState(0);
-  const [noteBgHex, setNoteBgHex] = useState<string>("#FEF9C3");
+  const [noteBgHex, setNoteBgHex] = useState<string>("#FFFFFF");
   const [artIdx, setArtIdx] = useState(0);
-  const [sizeIdx, setSizeIdx] = useState(0);
+  const [sizeIdx, setSizeIdx] = useState(2);
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
   const [copied, setCopied] = useState(false);
 
@@ -122,6 +210,22 @@ export function HeroSection({
         "(prefers-reduced-motion: reduce)",
       ).matches;
 
+      const cardEls = Array.from(
+        heroRef.current?.querySelectorAll<HTMLElement>("[data-float-card]") ?? [],
+      );
+      const physicsMap = new Map<HTMLElement, CardPhysicsState>();
+      for (const el of cardEls) {
+        physicsMap.set(el, {
+          vx: 0,
+          vy: 0,
+          isDragging: false,
+          isThrowing: false,
+          dragVx: 0,
+          dragVy: 0,
+          lastBumpAt: 0,
+        });
+      }
+
       const draggables = Draggable.create("[data-float-card]", {
         type: "x,y",
         bounds: heroRef.current ?? undefined,
@@ -132,10 +236,18 @@ export function HeroSection({
         cursor: "grab",
         activeCursor: "grabbing",
         onPress(this: Draggable) {
+          const el = this.target as HTMLElement;
+          const st = physicsMap.get(el);
+          if (st) {
+            st.isDragging = true;
+            st.isThrowing = false;
+            st.vx = 0;
+            st.vy = 0;
+            st.dragVx = 0;
+            st.dragVy = 0;
+          }
           if (reducedMotion) return;
-          const bobEl = (this.target as HTMLElement).querySelector(
-            "[data-float-bob]",
-          );
+          const bobEl = el.querySelector("[data-float-bob]");
           if (!bobEl) return;
           gsap.to(bobEl, {
             scale: 1.04,
@@ -144,11 +256,23 @@ export function HeroSection({
             overwrite: "auto",
           });
         },
+        onDrag(this: Draggable) {
+          const st = physicsMap.get(this.target as HTMLElement);
+          if (st) {
+            st.dragVx = this.deltaX;
+            st.dragVy = this.deltaY;
+          }
+        },
         onRelease(this: Draggable) {
+          const el = this.target as HTMLElement;
+          const st = physicsMap.get(el);
+          if (st) {
+            st.isDragging = false;
+            st.dragVx = 0;
+            st.dragVy = 0;
+          }
           if (reducedMotion) return;
-          const bobEl = (this.target as HTMLElement).querySelector(
-            "[data-float-bob]",
-          );
+          const bobEl = el.querySelector("[data-float-bob]");
           if (!bobEl) return;
           gsap.to(bobEl, {
             scale: 1,
@@ -157,7 +281,206 @@ export function HeroSection({
             overwrite: "auto",
           });
         },
+        onThrowUpdate(this: Draggable) {
+          const st = physicsMap.get(this.target as HTMLElement);
+          if (st) {
+            st.isThrowing = true;
+            st.dragVx = this.deltaX;
+            st.dragVy = this.deltaY;
+          }
+        },
+        onThrowComplete(this: Draggable) {
+          const st = physicsMap.get(this.target as HTMLElement);
+          if (st) {
+            st.isThrowing = false;
+            st.dragVx = 0;
+            st.dragVy = 0;
+          }
+        },
       });
+
+      const tickPhysics = () => {
+        const heroEl = heroRef.current;
+        if (!heroEl) return;
+        const heroRect = heroEl.getBoundingClientRect();
+        const activeCards = cardEls.filter(
+          (el) => el.offsetWidth > 0 && el.offsetHeight > 0,
+        );
+
+        // Step 1: Integrate pushed velocity on passive cards
+        for (const el of activeCards) {
+          const st = physicsMap.get(el);
+          if (!st || st.isDragging || st.isThrowing) continue;
+          if (Math.hypot(st.vx, st.vy) <= 0.08) {
+            st.vx = 0;
+            st.vy = 0;
+            continue;
+          }
+
+          const curX = Number(gsap.getProperty(el, "x")) || 0;
+          const curY = Number(gsap.getProperty(el, "y")) || 0;
+          const clamped = clampCardToHero(
+            el,
+            curX + st.vx,
+            curY + st.vy,
+            heroRect,
+          );
+
+          if (clamped.hitX) st.vx *= WALL_BOUNCE;
+          if (clamped.hitY) st.vy *= WALL_BOUNCE;
+
+          gsap.set(el, { x: clamped.x, y: clamped.y });
+          st.vx *= FRICTION;
+          st.vy *= FRICTION;
+          Draggable.get(el)?.update();
+        }
+
+        // Step 2: 3-pass AABB overlap & momentum push solver
+        for (let pass = 0; pass < SOLVER_PASSES; pass += 1) {
+          for (let i = 0; i < activeCards.length; i += 1) {
+            for (let j = i + 1; j < activeCards.length; j += 1) {
+              const a = activeCards[i];
+              const b = activeCards[j];
+              const sa = physicsMap.get(a);
+              const sb = physicsMap.get(b);
+              if (!sa || !sb) continue;
+
+              const ra = a.getBoundingClientRect();
+              const rb = b.getBoundingClientRect();
+
+              const overlapX =
+                Math.min(ra.right, rb.right) -
+                Math.max(ra.left, rb.left) +
+                COLLISION_GAP;
+              const overlapY =
+                Math.min(ra.bottom, rb.bottom) -
+                Math.max(ra.top, rb.top) +
+                COLLISION_GAP;
+
+              if (overlapX <= 0 || overlapY <= 0) continue;
+
+              const aCenterX = (ra.left + ra.right) / 2;
+              const aCenterY = (ra.top + ra.bottom) / 2;
+              const bCenterX = (rb.left + rb.right) / 2;
+              const bCenterY = (rb.top + rb.bottom) / 2;
+
+              const pushX = overlapX < overlapY;
+              const sign = pushX
+                ? bCenterX >= aCenterX
+                  ? 1
+                  : -1
+                : bCenterY >= aCenterY
+                  ? 1
+                  : -1;
+              const pen = pushX ? overlapX : overlapY;
+
+              const aActive = sa.isDragging || sa.isThrowing;
+              const bActive = sb.isDragging || sb.isThrowing;
+
+              if (aActive && !bActive) {
+                const bx = Number(gsap.getProperty(b, "x")) || 0;
+                const by = Number(gsap.getProperty(b, "y")) || 0;
+                const clamped = clampCardToHero(
+                  b,
+                  bx + (pushX ? sign * pen : 0),
+                  by + (pushX ? 0 : sign * pen),
+                  heroRect,
+                );
+                gsap.set(b, { x: clamped.x, y: clamped.y });
+                const speed = pushX ? sa.dragVx : sa.dragVy;
+                const impulse =
+                  sign *
+                  Math.min(11, pen * 0.45 + Math.abs(speed) * 0.35);
+                if (pushX) sb.vx = impulse;
+                else sb.vy = impulse;
+                Draggable.get(b)?.update();
+                triggerBumpFeedback(
+                  b,
+                  sb,
+                  pushX ? sign : 0,
+                  pushX ? 0 : sign,
+                  reducedMotion,
+                );
+              } else if (bActive && !aActive) {
+                const ax = Number(gsap.getProperty(a, "x")) || 0;
+                const ay = Number(gsap.getProperty(a, "y")) || 0;
+                const clamped = clampCardToHero(
+                  a,
+                  ax - (pushX ? sign * pen : 0),
+                  ay - (pushX ? 0 : sign * pen),
+                  heroRect,
+                );
+                gsap.set(a, { x: clamped.x, y: clamped.y });
+                const speed = pushX ? sb.dragVx : sb.dragVy;
+                const impulse =
+                  -sign *
+                  Math.min(11, pen * 0.45 + Math.abs(speed) * 0.35);
+                if (pushX) sa.vx = impulse;
+                else sa.vy = impulse;
+                Draggable.get(a)?.update();
+                triggerBumpFeedback(
+                  a,
+                  sa,
+                  pushX ? -sign : 0,
+                  pushX ? 0 : -sign,
+                  reducedMotion,
+                );
+              } else if (!aActive && !bActive) {
+                const half = pen * 0.5;
+                const ax = Number(gsap.getProperty(a, "x")) || 0;
+                const ay = Number(gsap.getProperty(a, "y")) || 0;
+                const bx = Number(gsap.getProperty(b, "x")) || 0;
+                const by = Number(gsap.getProperty(b, "y")) || 0;
+
+                const ca = clampCardToHero(
+                  a,
+                  ax - (pushX ? sign * half : 0),
+                  ay - (pushX ? 0 : sign * half),
+                  heroRect,
+                );
+                const cb = clampCardToHero(
+                  b,
+                  bx + (pushX ? sign * half : 0),
+                  by + (pushX ? 0 : sign * half),
+                  heroRect,
+                );
+
+                gsap.set(a, { x: ca.x, y: ca.y });
+                gsap.set(b, { x: cb.x, y: cb.y });
+
+                if (pushX) {
+                  const avg = (sa.vx + sb.vx) * 0.5;
+                  sa.vx = avg - sign * Math.min(5, half * 0.35);
+                  sb.vx = avg + sign * Math.min(5, half * 0.35);
+                } else {
+                  const avg = (sa.vy + sb.vy) * 0.5;
+                  sa.vy = avg - sign * Math.min(5, half * 0.35);
+                  sb.vy = avg + sign * Math.min(5, half * 0.35);
+                }
+
+                Draggable.get(a)?.update();
+                Draggable.get(b)?.update();
+                triggerBumpFeedback(
+                  a,
+                  sa,
+                  pushX ? -sign : 0,
+                  pushX ? 0 : -sign,
+                  reducedMotion,
+                );
+                triggerBumpFeedback(
+                  b,
+                  sb,
+                  pushX ? sign : 0,
+                  pushX ? 0 : sign,
+                  reducedMotion,
+                );
+              }
+            }
+          }
+        }
+      };
+
+      gsap.ticker.add(tickPhysics);
 
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -210,6 +533,7 @@ export function HeroSection({
       });
 
       return () => {
+        gsap.ticker.remove(tickPhysics);
         draggables.forEach((d) => d.kill());
       };
     },
@@ -222,7 +546,7 @@ export function HeroSection({
         "[data-size-card-box]",
       );
       if (!box) return;
-      const target = SIZE_OPTIONS[sizeIdx] ?? SIZE_OPTIONS[0];
+      const target = SIZE_OPTIONS[sizeIdx] ?? SIZE_OPTIONS[2];
 
       const updateBounds = () => {
         const cardEl = box.closest<HTMLElement>("[data-float-card]");
@@ -352,10 +676,10 @@ export function HeroSection({
       </header>
 
       <div className="relative z-10 mx-auto my-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center py-36 text-center sm:py-28">
-        {/* 1. Social Link Card (1x1, top-left, always visible) */}
+        {/* 1. Social Link Card (1x1, top-center-left) */}
         <div
           data-float-card
-          className="absolute top-2 left-1 z-20 sm:top-4 sm:left-4 lg:left-6"
+          className="absolute top-2 left-1 z-20 sm:top-4 sm:left-[24%] md:top-[3%] md:left-[33%]"
         >
           <div
             data-float-bob
@@ -394,10 +718,10 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* 2. Pastel Text Card (2x1, top-right, always visible) */}
+        {/* 2. Pastel Text Card (2x1, top-right, default crisp white) */}
         <div
           data-float-card
-          className="absolute top-2 right-1 z-20 sm:top-4 sm:right-4 lg:right-6"
+          className="absolute top-2 right-1 z-20 sm:top-4 sm:right-4 md:top-[10%] md:right-auto md:left-[57%]"
         >
           <div
             data-float-bob
@@ -443,7 +767,7 @@ export function HeroSection({
         {/* 3. Image Showcase Card (1x2 portrait, mid-left, desktop/tablet) */}
         <div
           data-float-card
-          className="absolute top-[34%] left-2 z-20 hidden md:block lg:left-4"
+          className="absolute top-[24%] left-[8%] z-20 hidden md:block lg:left-[9%]"
         >
           <div
             data-float-bob
@@ -482,7 +806,7 @@ export function HeroSection({
                 <HugeiconsIcon icon={RefreshIcon} className="size-3.5" />
               </button>
             </div>
-            <div className="flex items-center justify-between gap-1 pt-2 px-0.5">
+            <div className="flex items-center justify-between gap-1 px-0.5 pt-2">
               <span className="truncate text-xs font-semibold">
                 {activeArt.title}
               </span>
@@ -494,15 +818,15 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* 4. Modular Size Card (Violet, mid-right, desktop/tablet) */}
+        {/* 4. Modular Size Card (Violet, mid-right, default 1x2) */}
         <div
           data-float-card
-          className="absolute top-[33%] right-2 z-20 hidden md:block lg:right-4"
+          className="absolute top-[35%] right-[5%] z-20 hidden md:block lg:right-[6%]"
         >
           <div
             data-float-bob
             data-size-card-box
-            style={{ width: SIZE_OPTIONS[0].width, height: SIZE_OPTIONS[0].height }}
+            style={{ width: SIZE_OPTIONS[2].width, height: SIZE_OPTIONS[2].height }}
             className="flex flex-col justify-between overflow-hidden rounded-2xl bg-[#8A2BE2] p-3 text-left text-white shadow-sm"
           >
             <div className="flex items-center justify-between gap-1">
@@ -541,7 +865,7 @@ export function HeroSection({
         {/* 5. Auto-Save Status Card (2x1 compact, bottom-left, tablet/desktop) */}
         <div
           data-float-card
-          className="absolute bottom-3 left-3 z-20 hidden sm:block lg:bottom-5 lg:left-12"
+          className="absolute bottom-3 left-3 z-20 hidden sm:block md:bottom-[6%] md:left-[10%]"
         >
           <div
             data-float-bob
@@ -585,7 +909,7 @@ export function HeroSection({
         {/* 6. Public Link Card (2x1 compact, bottom-right, tablet/desktop) */}
         <div
           data-float-card
-          className="absolute right-3 bottom-3 z-20 hidden sm:block lg:right-12 lg:bottom-5"
+          className="absolute right-3 bottom-3 z-20 hidden sm:block md:right-auto md:bottom-[13%] md:left-[50%]"
         >
           <div
             data-float-bob
