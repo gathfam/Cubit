@@ -47,82 +47,85 @@ export function HeroSection({
         );
 
         tl.from(
-          "[data-hero-mascot], [data-pinch-cube]",
+          "[data-hero-mascot], [data-pinch-stage]",
           {
             scale: 0.35,
             opacity: 0,
             duration: 0.55,
-            stagger: 0.08,
+            stagger: 0.06,
             ease: "back.out(1.8)",
             clearProps: "opacity,transform",
           },
-          "-=0.4",
+          "-=0.45",
         );
 
         gsap.to("[data-hero-mascot]", {
           y: -8,
           rotation: (i: number) => (i % 2 === 0 ? 4 : -4),
-          duration: 2.9,
+          duration: 2.8,
           yoyo: true,
           repeat: -1,
           ease: "sine.inOut",
-          stagger: { each: 0.4, from: "start" },
+          stagger: { each: 0.35, from: "start" },
           delay: 0.85,
         });
 
-        // Looping pinching cursor animation on the Warm Butter mascot cube
+        // Articulated two-finger pinching hand animation (runs on both desktop & mobile)
         const pinchTl = gsap.timeline({
           repeat: -1,
-          repeatDelay: 1.15,
-          delay: 0.9,
+          repeatDelay: 0.9,
+          delay: 0.55,
         });
 
         pinchTl.set("[data-hero-pinch-cursor]", {
-          x: 26,
-          y: 22,
-          scale: 1,
+          x: 24,
+          y: 18,
           rotate: 0,
-          opacity: 1,
+        });
+        pinchTl.set("[data-pinch-index]", {
+          rotation: 22,
+          svgOrigin: "34 26",
+        });
+        pinchTl.set("[data-pinch-thumb]", {
+          rotation: -24,
+          svgOrigin: "30 36",
         });
         pinchTl.set("[data-face-happy]", { opacity: 1 });
         pinchTl.set("[data-face-pinched]", { opacity: 0 });
         pinchTl.set("[data-pinch-spark]", { scale: 0.4, opacity: 0 });
 
-        // 1. Cursor glides onto cube
+        // 1. Open hand glides toward the cube's corner
         pinchTl.to("[data-hero-pinch-cursor]", {
-          x: 2,
-          y: 2,
+          x: -4,
+          y: -2,
           duration: 0.42,
           ease: "power2.out",
         });
 
-        // 2. Pinch squeeze + lift cube + cute surprised face
-        pinchTl.to("[data-hero-pinch-cursor]", {
-          scale: 0.84,
-          rotate: -12,
-          duration: 0.16,
-          ease: "power2.out",
+        // 2. Two fingers snap shut + cube squishes between thumb and index
+        pinchTl.to("[data-pinch-index]", {
+          rotation: -8,
+          duration: 0.15,
+          ease: "power3.inOut",
         });
         pinchTl.to(
-          "[data-pinch-cube]",
+          "[data-pinch-thumb]",
           {
-            scaleX: 0.84,
-            scaleY: 1.14,
-            x: -6,
-            y: -14,
-            rotate: -8,
-            duration: 0.22,
-            ease: "back.out(2)",
+            rotation: 12,
+            duration: 0.15,
+            ease: "power3.inOut",
           },
           "<",
         );
         pinchTl.to(
-          "[data-hero-pinch-cursor]",
+          "[data-pinch-cube]",
           {
-            x: -4,
-            y: -12,
-            duration: 0.22,
-            ease: "back.out(2)",
+            scaleX: 0.78,
+            scaleY: 1.18,
+            skewY: -4,
+            rotate: -10,
+            duration: 0.18,
+            ease: "power2.out",
           },
           "<",
         );
@@ -131,37 +134,79 @@ export function HeroSection({
         pinchTl.fromTo(
           "[data-pinch-spark]",
           { scale: 0.4, opacity: 1 },
-          { scale: 1.25, opacity: 0, duration: 0.34, ease: "power2.out" },
+          { scale: 1.3, opacity: 0, duration: 0.34, ease: "power2.out" },
           "<",
         );
 
-        // 3. Brief playful hold, then elastic release
+        // 3. Lift pinched cube & playful wiggle
+        pinchTl.to("[data-hero-pinch-cursor]", {
+          x: -10,
+          y: -22,
+          duration: 0.28,
+          ease: "power2.out",
+        });
+        pinchTl.to(
+          "[data-pinch-cube]",
+          {
+            x: -6,
+            y: -20,
+            duration: 0.28,
+            ease: "power2.out",
+          },
+          "<",
+        );
+        pinchTl.to("[data-pinch-cube], [data-hero-pinch-cursor]", {
+          rotate: -15,
+          duration: 0.16,
+          ease: "sine.inOut",
+        });
+        pinchTl.to("[data-pinch-cube], [data-hero-pinch-cursor]", {
+          rotate: -6,
+          duration: 0.16,
+          ease: "sine.inOut",
+        });
+
+        // 4. Fingers snap open, pull back, and cube jelly-bounces home
+        pinchTl.to("[data-pinch-index]", {
+          rotation: 22,
+          duration: 0.18,
+          ease: "back.out(2)",
+        });
+        pinchTl.to(
+          "[data-pinch-thumb]",
+          {
+            rotation: -24,
+            duration: 0.18,
+            ease: "back.out(2)",
+          },
+          "<",
+        );
         pinchTl.to(
           "[data-hero-pinch-cursor]",
           {
-            x: 26,
-            y: 22,
-            scale: 1,
+            x: 24,
+            y: 18,
             rotate: 0,
-            duration: 0.42,
+            duration: 0.38,
             ease: "power2.inOut",
           },
-          "+=0.35",
+          "<+0.04",
         );
         pinchTl.to(
           "[data-pinch-cube]",
           {
             scaleX: 1,
             scaleY: 1,
+            skewY: 0,
             x: 0,
             y: 0,
             rotate: 0,
-            duration: 0.65,
-            ease: "elastic.out(1.2, 0.38)",
+            duration: 0.72,
+            ease: "elastic.out(1.25, 0.35)",
           },
           "<",
         );
-        pinchTl.set("[data-face-happy]", { opacity: 1 }, "<+0.08");
+        pinchTl.set("[data-face-happy]", { opacity: 1 }, "<+0.1");
         pinchTl.set("[data-face-pinched]", { opacity: 0 }, "<");
       });
     },
@@ -220,6 +265,12 @@ export function HeroSection({
       ref={heroRef}
       className="relative flex min-h-[calc(100svh-1.5rem)] flex-col justify-between overflow-hidden rounded-3xl border border-[#8A2BE2]/10 bg-[#F3E8FF] px-5 pt-5 pb-9 text-[#171717] sm:min-h-[calc(100svh-2.5rem)] sm:px-10 sm:pt-7 sm:pb-12 lg:min-h-[calc(100svh-3rem)]"
     >
+      {/* Subtle playground dot-grid surface */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(138,43,226,0.13)_1.25px,transparent_1.25px)] [background-size:28px_28px] opacity-75"
+      />
+
       <header className="relative z-20 flex items-center justify-between gap-3">
         <Link
           href="/"
@@ -239,17 +290,17 @@ export function HeroSection({
         {navAuthSlot}
       </header>
 
-      <div className="relative z-10 my-auto flex flex-1 flex-col items-center justify-center gap-5 py-20 text-center sm:gap-6 sm:py-16">
-        {/* Top-left floating isometric violet cube mascot */}
+      <div className="relative z-10 mx-auto my-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-5 py-24 text-center sm:gap-6 sm:py-16">
+        {/* Mascot 1 (Top-Left): 3D Isometric Violet Cube */}
         <div
           aria-hidden="true"
           data-hero-mascot
-          className="pointer-events-none absolute top-3 left-1 sm:top-8 sm:left-6 md:left-14"
+          className="pointer-events-none absolute top-2 left-2 sm:top-6 sm:left-4 lg:top-8 lg:left-6"
         >
           <svg
             viewBox="0 0 84 84"
             fill="none"
-            className="size-14 -rotate-6 drop-shadow-sm sm:size-20"
+            className="size-16 -rotate-6 drop-shadow-sm sm:size-22 lg:size-26"
           >
             <path
               d="M42 8L74 24L42 40L10 24L42 8Z"
@@ -275,7 +326,6 @@ export function HeroSection({
               strokeWidth="2"
               strokeLinejoin="round"
             />
-            {/* Cute eyes & smile on left face */}
             <ellipse cx="22" cy="44" rx="2.4" ry="3" fill="#FFFFFF" />
             <ellipse cx="32" cy="49" rx="2.4" ry="3" fill="#FFFFFF" />
             <path
@@ -287,17 +337,89 @@ export function HeroSection({
           </svg>
         </div>
 
-        {/* Top-right Warm Butter cube mascot + pinching hand cursor */}
+        {/* Tiny floating geometric cube (Top-Center-Left) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-2 sm:top-8 sm:right-8 md:right-16"
+          data-hero-mascot
+          className="pointer-events-none absolute top-10 left-[28%] hidden size-7 rotate-12 rounded-lg border border-[#8A2BE2]/25 bg-[#8A2BE2]/15 sm:block"
+        />
+
+        {/* Mascot 2 (Mid-Left): Soft Mint 2x1 Horizontal Bento Block */}
+        <div
+          aria-hidden="true"
+          data-hero-mascot
+          className="pointer-events-none absolute top-[52%] left-1 hidden h-16 w-32 -translate-y-1/2 -rotate-6 items-center justify-center rounded-2xl border-2 border-[#171717]/12 bg-[#ECFDF5] shadow-sm md:flex lg:left-4 lg:h-18 lg:w-38"
+        >
+          <svg viewBox="0 0 84 40" fill="none" className="h-8 w-20">
+            <path
+              d="M18 19C20 14.5 25 14.5 27 19"
+              stroke="#171717"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M57 19C59 14.5 64 14.5 66 19"
+              stroke="#171717"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <ellipse
+              cx="14"
+              cy="25"
+              rx="3.5"
+              ry="2"
+              fill="#FB7185"
+              fillOpacity="0.4"
+            />
+            <ellipse
+              cx="70"
+              cy="25"
+              rx="3.5"
+              ry="2"
+              fill="#FB7185"
+              fillOpacity="0.4"
+            />
+            <path
+              d="M36 23C38.5 27 45.5 27 48 23"
+              stroke="#171717"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Mascot 3 (Bottom-Left): Sky Mist Cube */}
+        <div
+          aria-hidden="true"
+          data-hero-mascot
+          className="pointer-events-none absolute bottom-4 left-6 hidden size-14 rotate-6 items-center justify-center rounded-2xl border-2 border-[#171717]/12 bg-[#EFF6FF] shadow-sm sm:flex lg:bottom-6 lg:left-20 lg:size-18"
+        >
+          <svg viewBox="0 0 48 48" fill="none" className="size-10 lg:size-12">
+            <circle cx="16.5" cy="21" r="2.7" fill="#171717" />
+            <circle cx="17.5" cy="20" r="0.9" fill="#FFFFFF" />
+            <circle cx="31.5" cy="21" r="2.7" fill="#171717" />
+            <circle cx="32.5" cy="20" r="0.9" fill="#FFFFFF" />
+            <path
+              d="M19 28.5C21.2 31.4 26.8 31.4 29 28.5"
+              stroke="#171717"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Mascot 4 (Top-Right): Warm Butter Pinch-Target Cube + Articulated Two-Finger Cursor */}
+        <div
+          aria-hidden="true"
+          data-pinch-stage
+          className="pointer-events-none absolute top-2 right-4 sm:top-4 sm:right-6 lg:top-6 lg:right-10"
         >
           <div className="relative">
             <div
               data-pinch-cube
-              className="grid size-16 rotate-6 place-items-center rounded-2xl border-2 border-[#171717]/12 bg-[#FEF9C3] shadow-sm sm:size-20"
+              className="grid size-18 rotate-6 place-items-center rounded-2xl border-2 border-[#171717]/14 bg-[#FEF9C3] shadow-md sm:size-24 lg:size-28"
             >
-              <svg viewBox="0 0 64 64" fill="none" className="size-12 sm:size-14">
+              <svg viewBox="0 0 64 64" fill="none" className="size-14 sm:size-18">
                 <g data-face-happy>
                   <ellipse cx="21" cy="27" rx="3.2" ry="4" fill="#171717" />
                   <circle cx="22.2" cy="25.6" r="1.1" fill="#FFFFFF" />
@@ -344,98 +466,134 @@ export function HeroSection({
                   <circle
                     cx="32"
                     cy="38"
-                    r="3.2"
+                    r="3.4"
                     stroke="#171717"
                     strokeWidth="2.4"
                     fill="#FB7185"
-                    fillOpacity="0.4"
+                    fillOpacity="0.45"
                   />
                 </g>
               </svg>
             </div>
 
-            {/* Pinch spark */}
+            {/* Pinch spark lines at contact point */}
             <svg
               data-pinch-spark
               viewBox="0 0 40 40"
               fill="none"
-              className="pointer-events-none absolute -top-3 -left-3 size-8 opacity-0 motion-reduce:hidden"
+              className="pointer-events-none absolute -top-3 -left-3 size-9 opacity-0 motion-reduce:hidden"
             >
               <path
-                d="M14 6L16 12M6 15L12 17M23 10L20 15"
+                d="M14 5L16 12M5 15L12 17M24 9L20 15"
                 stroke="#8A2BE2"
-                strokeWidth="2.6"
+                strokeWidth="2.8"
                 strokeLinecap="round"
               />
             </svg>
 
-            {/* Pinching hand cursor */}
+            {/* Articulated two-finger pinching hand cursor */}
             <div
               data-hero-pinch-cursor
-              className="pointer-events-none absolute -right-2 -bottom-2 z-20 opacity-0 motion-reduce:hidden"
+              className="pointer-events-none absolute -right-5 -bottom-4 z-20 sm:-right-6 sm:-bottom-5 motion-reduce:hidden"
             >
               <svg
-                width="36"
-                height="36"
-                viewBox="0 0 36 36"
+                viewBox="0 0 64 64"
                 fill="none"
-                className="drop-shadow-md"
+                className="size-14 drop-shadow-md sm:size-16"
               >
-                <path
-                  d="M14 14.5C14 12.6 15.5 11 17.5 11C19.2 11 20.6 12.2 20.9 13.8L22.5 13.4C24.2 13 25.8 14.1 26.1 15.8L27.2 15.6C28.8 15.3 30.3 16.5 30.3 18.2V23.2C30.3 27.5 26.8 31 22.5 31H18.4C15.6 31 13.1 29.5 11.7 27.1L7.8 20.6C7 19.2 7.5 17.4 8.9 16.7C10.2 16 11.8 16.4 12.6 17.6L14 19.6V14.5Z"
-                  fill="#FFFFFF"
-                  stroke="#171717"
-                  strokeWidth="2.2"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M10.5 11.5L13.5 14.5"
-                  stroke="#8A2BE2"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                />
+                {/* Index finger (top jaw) */}
+                <g data-pinch-index>
+                  <path
+                    d="M34 26L14 14C11.8 12.7 9 13.5 7.9 15.7C6.8 17.9 7.8 20.6 10 21.8L29 31"
+                    fill="#FFFFFF"
+                    stroke="#171717"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+                {/* Thumb (bottom jaw) */}
+                <g data-pinch-thumb>
+                  <path
+                    d="M30 36L13 28C10.7 26.9 8 27.9 7.1 30.2C6.2 32.5 7.3 35.1 9.6 36.1L27 44"
+                    fill="#FFFFFF"
+                    stroke="#171717"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+                {/* Hand palm & wrist cuff */}
+                <g data-pinch-palm>
+                  <path
+                    d="M27 28C27 24.5 30.5 22 34 22.8L46.5 26C51.2 27.2 54.5 31.4 54.5 36.2V42C54.5 47.8 49.8 52.5 44 52.5H34.5C29.5 52.5 25.5 48.5 25.5 43.5V35.5"
+                    fill="#FFFFFF"
+                    stroke="#171717"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <rect
+                    x="33"
+                    y="45"
+                    width="15"
+                    height="5"
+                    rx="2.5"
+                    fill="#8A2BE2"
+                  />
+                </g>
               </svg>
             </div>
           </div>
         </div>
 
-        {/* Bottom-left Soft Mint 2x1 block mascot */}
+        {/* Mascot 5 (Mid-Right): Crisp White Bento Mini-Card Mascot */}
         <div
           aria-hidden="true"
           data-hero-mascot
-          className="pointer-events-none absolute bottom-5 left-5 hidden h-12 w-24 -rotate-6 items-center justify-center rounded-2xl border-2 border-[#171717]/12 bg-[#ECFDF5] shadow-sm sm:flex md:bottom-8 md:left-16"
+          className="pointer-events-none absolute top-[56%] right-1 hidden h-18 w-32 rotate-6 flex-col justify-between rounded-2xl border-2 border-[#171717]/10 bg-white p-3 shadow-sm md:flex lg:right-4 lg:h-20 lg:w-38"
         >
-          <svg viewBox="0 0 72 36" fill="none" className="h-7 w-16">
+          <div className="flex items-center justify-between">
+            <span className="size-2.5 rounded-full bg-[#8A2BE2]" />
+            <span className="h-2 w-10 rounded-full bg-[#171717]/10" />
+          </div>
+          <svg viewBox="0 0 64 24" fill="none" className="mx-auto h-5 w-14">
+            <circle cx="20" cy="9" r="2.4" fill="#171717" />
+            <circle cx="44" cy="9" r="2.4" fill="#171717" />
             <path
-              d="M16 17C17.5 13.5 21.5 13.5 23 17"
+              d="M27 14C29 17 35 17 37 14"
               stroke="#171717"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-            <path
-              d="M49 17C50.5 13.5 54.5 13.5 56 17"
-              stroke="#171717"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-            <path
-              d="M31 21C32.8 24.2 39.2 24.2 41 21"
-              stroke="#171717"
-              strokeWidth="2.4"
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
           </svg>
         </div>
 
-        {/* Bottom-right Blush Rose mini cube mascot */}
+        {/* Mascot 6 (Bottom-Right): Blush Rose Cube */}
         <div
           aria-hidden="true"
           data-hero-mascot
-          className="pointer-events-none absolute right-5 bottom-5 hidden size-14 rotate-6 items-center justify-center rounded-2xl border-2 border-[#171717]/12 bg-[#FFF1F2] shadow-sm sm:flex md:right-16 md:bottom-8"
+          className="pointer-events-none absolute right-6 bottom-4 hidden size-14 -rotate-6 items-center justify-center rounded-2xl border-2 border-[#171717]/12 bg-[#FFF1F2] shadow-sm sm:flex lg:right-20 lg:bottom-6 lg:size-18"
         >
-          <svg viewBox="0 0 48 48" fill="none" className="size-10">
+          <svg viewBox="0 0 48 48" fill="none" className="size-10 lg:size-12">
             <circle cx="16.5" cy="21" r="2.6" fill="#171717" />
             <circle cx="31.5" cy="21" r="2.6" fill="#171717" />
+            <ellipse
+              cx="12"
+              cy="26"
+              rx="2.5"
+              ry="1.6"
+              fill="#FB7185"
+              fillOpacity="0.45"
+            />
+            <ellipse
+              cx="36"
+              cy="26"
+              rx="2.5"
+              ry="1.6"
+              fill="#FB7185"
+              fillOpacity="0.45"
+            />
             <path
               d="M19 28.5C21 31.2 27 31.2 29 28.5"
               stroke="#171717"
@@ -444,6 +602,13 @@ export function HeroSection({
             />
           </svg>
         </div>
+
+        {/* Tiny floating geometric mini-cube (Bottom-Center-Right) */}
+        <div
+          aria-hidden="true"
+          data-hero-mascot
+          className="pointer-events-none absolute right-[28%] bottom-10 hidden size-8 -rotate-12 rounded-xl border border-black/10 bg-white/85 shadow-2xs sm:block"
+        />
 
         <h1
           aria-label="Cubit"
