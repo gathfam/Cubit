@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isShowcaseUsername } from "@/lib/data/showcase-profiles";
 import type { AuthFormState } from "@/types/auth";
 
 const USERNAME_PATTERN = /^[a-z0-9_]{3,32}$/;
@@ -18,6 +19,10 @@ export async function claimUsername(
         "Username harus 3-32 karakter, hanya huruf kecil, angka, dan underscore.",
       message: null,
     };
+  }
+
+  if (isShowcaseUsername(username)) {
+    return { error: `Username "${username}" sudah dipakai.`, message: null };
   }
 
   const supabase = await createClient();

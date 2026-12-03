@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getProfileByUsername } from "@/lib/data/profile";
+import { isShowcaseProfileId } from "@/lib/data/showcase-profiles";
 import { notFound } from "next/navigation";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { getBentoItems } from "@/lib/data/bento";
@@ -47,14 +48,23 @@ export default async function ProfilePage({
   const profile = await getProfileByUsername(username.toLowerCase());
   if (profile === null) notFound();
 
-  const [items, supabase] = await Promise.all([
-    getBentoItems(profile.id),
-    createClient(),
-  ]);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const isOwner = user?.id === profile.id;
+  const isShowcase = isShowcaseProfileId(profile.id);
+  let items;
+  let isOwner = false;
+
+  if (isShowcase) {
+    items = await getBentoItems(profile.id);
+  } else {
+    const [fetchedItems, supabase] = await Promise.all([
+      getBentoItems(profile.id),
+      createClient(),
+    ]);
+    items = fetchedItems;
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isOwner = user?.id === profile.id;
+  }
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10">

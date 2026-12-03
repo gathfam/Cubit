@@ -1,8 +1,14 @@
 import { BentoItem } from "@/types/bento";
+import { getShowcaseItemsByUserId } from "@/lib/data/showcase-profiles";
 import { sanitizeBentoItem } from "@/lib/bento/sanitize";
 import { createClient } from "../supabase/server";
 
 export async function getBentoItems(userId: string): Promise<BentoItem[]> {
+  const showcaseItems = getShowcaseItemsByUserId(userId);
+  if (showcaseItems) {
+    return showcaseItems;
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bento_items")
