@@ -1,26 +1,54 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import {
+  LandingCtaAction,
+  LandingCtaActionFallback,
+  LandingNavAuth,
+  LandingNavAuthFallback,
+} from "@/components/landing/auth-cta";
+import { HeroSection } from "@/components/landing/hero-section";
+import { FeatureSlabs } from "@/components/landing/feature-slabs";
+import { MiniPlayground } from "@/components/landing/mini-playground";
+import { CtaSection } from "@/components/landing/cta-section";
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 p-8 text-center">
-      <div className="flex flex-col gap-3">
-        <h1 className="font-heading text-4xl font-semibold tracking-tight">
-          Bento Portfolio Builder
-        </h1>
-        <p className="max-w-md text-balance text-muted-foreground">
-          Susun portofolio interaktifmu dalam grid bento — seret, atur ukuran,
-          dan bagikan lewat satu tautan.
-        </p>
-      </div>
-      <div className="flex gap-3">
-        <Button asChild>
-          <Link href="/register">Mulai gratis</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/login">Masuk</Link>
-        </Button>
-      </div>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 overflow-x-clip px-4 py-4 sm:gap-4 sm:px-6 sm:py-6">
+      <HeroSection
+        navAuthSlot={
+          <Suspense fallback={<LandingNavAuthFallback />}>
+            <LandingNavAuth />
+          </Suspense>
+        }
+      />
+
+      <FeatureSlabs />
+
+      <MiniPlayground />
+
+      <CtaSection
+        ctaActionSlot={
+          <Suspense fallback={<LandingCtaActionFallback />}>
+            <LandingCtaAction />
+          </Suspense>
+        }
+      />
+
+      <footer className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2 pb-4 text-xs text-muted-foreground">
+        <span>© 2026 Cubit · Bento Portfolio Builder</span>
+        <div className="flex items-center gap-3">
+          <Link href="/login" className="transition-colors hover:text-foreground">
+            Masuk
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            href="/register"
+            className="transition-colors hover:text-foreground"
+          >
+            Daftar
+          </Link>
+        </div>
+      </footer>
     </main>
   );
 }
