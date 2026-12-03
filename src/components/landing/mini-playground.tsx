@@ -9,6 +9,7 @@ import {
   DragMoveEvent,
   DragOverlay,
   DragStartEvent,
+  Modifier,
   PointerSensor,
   pointerWithin,
   useDraggable,
@@ -17,10 +18,10 @@ import {
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import {
+  GridRect,
   ensureGridPositions,
   findBestPhysicalPlacement,
-  getGridRowCount,
-  resolveGridPlacement,
+  isAreaFree,
 } from "@/lib/bento/grid-engine";
 import {
   DEFAULT_ROW_HEIGHT_PX,
@@ -41,6 +42,15 @@ import {
 } from "@hugeicons/core-free-icons";
 
 gsap.registerPlugin(useGSAP, Flip);
+
+const MAX_ROWS = 3;
+
+const MOBILE_CARD_IDS = new Set([
+  "demo-note-1",
+  "demo-github",
+  "demo-instagram",
+  "demo-web",
+]);
 
 const DEMO_PLAYGROUND_ITEMS: BentoItem[] = [
   {
@@ -135,6 +145,95 @@ const DEMO_PLAYGROUND_ITEMS: BentoItem[] = [
     },
   },
 ];
+
+function withBoundedPos(
+  item: BentoItem,
+  x: number,
+  y: number,
+  cols: number,
+): BentoItem {
+  return {
+    ...item,
+    position_order: y * cols + x,
+    content: {
+      ...item.content,
+      grid_x: x,
+      grid_y: y,
+    },
+  } as BentoItem;
+}
+
+/**
+ * Resolves a collision-free placement strictly within `cols × maxRows`.
+ * Returns `null` if any card cannot fit inside `maxRows` so the grid never expands.
+ */
+function resolveBoundedGridPlacement(
+  items: BentoItem[],
+  movedItem: BentoItem,
+  targetX: number,
+  targetY: number,
+  cols: number,
+  maxRows: number,
+): BentoItem[] | null {
+  const maxX = Math.max(0, cols - movedItem.col_span);
+  const maxY = Math.max(0, maxRows - movedItem.row_span);
+  const clampedX = Math.max(0, Math.min(maxX, targetX));
+  const clampedY = Math.max(0, Math.min(maxY, targetY));
+
+  const placed: GridRect[] = [
+    {
+      x: clampedX,
+      y: clampedY,
+      w: movedItem.col_span,
+      h: movedItem.row_span,
+    },
+  ];
+  const result: BentoItem[] = [
+    withBoundedPos(movedItem, clampedX, clampedY, cols),
+  ];
+
+  const sortedOthers = items
+    .filter((i) => i.id !== movedItem.id)
+    .sort((a, b) => {
+      const areaDiff = b.col_span * b.row_span - a.col_span * a.row_span;
+      if (areaDiff !== 0) return areaDiff;
+      const ay = a.content.grid_y ?? 0;
+      const by = b.content.grid_y ?? 0;
+      if (ay !== by) return ay - by;
+      return (a.content.grid_x ?? 0) - (b.content.grid_x ?? 0);
+    });
+
+  for (const other of sortedOthers) {
+    const w = other.col_span;
+    const h = other.row_span;
+    const ox = Math.max(0, Math.min(cols - w, other.content.grid_x ?? 0));
+    const oy = Math.max(0, Math.min(maxRows - h, other.content.grid_y ?? 0));
+
+    let chosen: { x: number; y: number } | null = null;
+    if (oy + h <= maxRows && isAreaFree(placed, ox, oy, w, h, cols)) {
+      chosen = { x: ox, y: oy };
+    } else {
+      let bestDistSq = Number.POSITIVE_INFINITY;
+      for (let cy = 0; cy <= maxRows - h; cy++) {
+        for (let cx = 0; cx <= cols - w; cx++) {
+          if (!isAreaFree(placed, cx, cy, w, h, cols)) continue;
+          const distSq = (cx - ox) ** 2 + (cy - oy) ** 2;
+          if (distSq < bestDistSq) {
+            bestDistSq = distSq;
+            chosen = { x: cx, y: cy };
+          }
+        }
+      }
+    }
+
+    if (!chosen) return null;
+
+    placed.push({ x: chosen.x, y: chosen.y, w, h });
+    result.push(withBoundedPos(other, chosen.x, chosen.y, cols));
+  }
+
+  return result.sort((a, b) => a.position_order - b.position_order);
+}
 
 const DEMO_PLATFORM_META: Record<
   SocialPlatform,
@@ -293,7 +392,7 @@ function DraggableDemoCard({ item }: { item: BentoItem }) {
       {...attributes}
       {...listeners}
       className={cn(
-        "relative z-10 touch-none select-none cursor-grab rounded-2xl active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2]",
+        "relative z-10 cursor-grab touch-none select-none rounded-2xl active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A2BE2]",
         isDragging && "pointer-events-none opacity-0",
       )}
     >
@@ -347,26 +446,63 @@ export function MiniPlayground() {
 
   const cols = isDesktop ? 4 : 2;
 
+  const visibleItems = useMemo(
+    () =>
+      isDesktop ? items : items.filter((item) => MOBILE_CARD_IDS.has(item.id)),
+    [isDesktop, items],
+  );
+
   const baseItems = useMemo(
-    () => ensureGridPositions(items, cols),
-    [items, cols],
+    () => ensureGridPositions(visibleItems, cols),
+    [visibleItems, cols],
   );
 
   const renderedItems = useMemo(() => {
     if (activeCardId && hoverTarget && dragSnapshot) {
       const dragged = dragSnapshot.find((i) => i.id === activeCardId);
       if (dragged) {
-        return resolveGridPlacement(
-          dragSnapshot,
-          dragged,
-          hoverTarget.x,
-          hoverTarget.y,
-          cols,
+        return (
+          resolveBoundedGridPlacement(
+            dragSnapshot,
+            dragged,
+            hoverTarget.x,
+            hoverTarget.y,
+            cols,
+            MAX_ROWS,
+          ) ?? baseItems
         );
       }
     }
     return baseItems;
   }, [activeCardId, baseItems, cols, dragSnapshot, hoverTarget]);
+
+  const dragModifiers = useMemo<Modifier[]>(() => {
+    const restrictToGridBounds: Modifier = ({
+      draggingNodeRect,
+      transform,
+    }) => {
+      const gridEl = gridRef.current;
+      if (!gridEl || !draggingNodeRect) return transform;
+      const bounds = gridEl.getBoundingClientRect();
+      const minX = bounds.left - draggingNodeRect.left;
+      const maxX = bounds.right - draggingNodeRect.right;
+      const minY = bounds.top - draggingNodeRect.top;
+      const maxY = bounds.bottom - draggingNodeRect.bottom;
+
+      return {
+        ...transform,
+        x:
+          maxX < minX
+            ? minX
+            : Math.min(Math.max(transform.x, minX), maxX),
+        y:
+          maxY < minY
+            ? minY
+            : Math.min(Math.max(transform.y, minY), maxY),
+      };
+    };
+    return [restrictToGridBounds];
+  }, []);
 
   useGSAP(
     () => {
@@ -427,11 +563,27 @@ export function MiniPlayground() {
     const originX = rect.left + metrics.borderLeft + metrics.padLeft;
     const originY = rect.top + metrics.borderTop + metrics.padTop;
 
-    const cursorCol = Math.floor((pointerX - originX) / stepX);
-    const cursorRow = Math.floor((pointerY - originY) / stepY);
+    const maxY = Math.max(0, MAX_ROWS - spanRow);
+    const cursorCol = Math.max(
+      0,
+      Math.min(cols - 1, Math.floor((pointerX - originX) / stepX)),
+    );
+    const cursorRow = Math.max(
+      0,
+      Math.min(MAX_ROWS - 1, Math.floor((pointerY - originY) / stepY)),
+    );
 
-    const idealX = (pointerX - grabOffsetRef.current.x - originX) / stepX;
-    const idealY = (pointerY - grabOffsetRef.current.y - originY) / stepY;
+    const idealX = Math.max(
+      0,
+      Math.min(
+        Math.max(0, cols - spanCol),
+        (pointerX - grabOffsetRef.current.x - originX) / stepX,
+      ),
+    );
+    const idealY = Math.max(
+      0,
+      Math.min(maxY, (pointerY - grabOffsetRef.current.y - originY) / stepY),
+    );
 
     const otherItems = (dragSnapshot ?? baseItems).filter(
       (i) => i.id !== excludeId,
@@ -448,8 +600,8 @@ export function MiniPlayground() {
     );
 
     return {
-      x: best.x,
-      y: Math.min(Math.max(8, 12 - spanRow), best.y),
+      x: Math.max(0, Math.min(Math.max(0, cols - spanCol), best.x)),
+      y: Math.max(0, Math.min(maxY, best.y)),
     };
   }
 
@@ -508,16 +660,16 @@ export function MiniPlayground() {
     setActiveCardId(cardId);
     const initialCell = {
       x: card?.content.grid_x ?? 0,
-      y: card?.content.grid_y ?? 0,
+      y: Math.min(Math.max(0, MAX_ROWS - rowSpan), card?.content.grid_y ?? 0),
     };
     setHoverTarget(initialCell);
     lastCellKeyRef.current = `${initialCell.x},${initialCell.y}`;
   }
 
   function handleDragMove(event: DragMoveEvent) {
-    if (!activatorCoordsRef.current) return;
+    if (!activatorCoordsRef.current || !dragSnapshot) return;
 
-    const draggedCard = dragSnapshot?.find(
+    const draggedCard = dragSnapshot.find(
       (i) => i.id === String(event.active.id),
     );
     if (!draggedCard) return;
@@ -533,6 +685,16 @@ export function MiniPlayground() {
       draggedCard.id,
     );
     if (!cell) return;
+
+    const nextLayout = resolveBoundedGridPlacement(
+      dragSnapshot,
+      draggedCard,
+      cell.x,
+      cell.y,
+      cols,
+      MAX_ROWS,
+    );
+    if (!nextLayout) return;
 
     const key = `${cell.x},${cell.y}`;
     if (lastCellKeyRef.current !== key) {
@@ -565,11 +727,22 @@ export function MiniPlayground() {
     if (!target || !cardId || !snapshot) return;
 
     const dragged = snapshot.find((i) => i.id === cardId);
-    if (dragged) {
-      setItems(resolveGridPlacement(snapshot, dragged, target.x, target.y, cols));
-      dropSeqRef.current += 1;
-      setLastDropped({ id: cardId, seq: dropSeqRef.current });
-    }
+    if (!dragged) return;
+
+    const placed = resolveBoundedGridPlacement(
+      snapshot,
+      dragged,
+      target.x,
+      target.y,
+      cols,
+      MAX_ROWS,
+    );
+    if (!placed) return;
+
+    const placedMap = new Map(placed.map((item) => [item.id, item]));
+    setItems((prev) => prev.map((item) => placedMap.get(item.id) ?? item));
+    dropSeqRef.current += 1;
+    setLastDropped({ id: cardId, seq: dropSeqRef.current });
   }
 
   const activeItem = activeCardId
@@ -577,9 +750,6 @@ export function MiniPlayground() {
     : null;
 
   const isAnyDragging = Boolean(activeCardId);
-  const totalRows = isAnyDragging
-    ? Math.max(3, getGridRowCount(renderedItems, 3))
-    : getGridRowCount(renderedItems, 1);
 
   const activeSpan = activeItem
     ? { col: activeItem.col_span, row: activeItem.row_span }
@@ -680,10 +850,10 @@ export function MiniPlayground() {
         <div
           ref={gridRef}
           aria-label="Contoh grid bento interaktif"
-          className="relative grid auto-rows-30 grid-cols-2 gap-3 lg:grid-cols-4"
+          className="relative grid grid-cols-2 grid-rows-[repeat(3,7.5rem)] gap-3 overflow-hidden lg:grid-cols-4"
         >
           {isAnyDragging
-            ? Array.from({ length: totalRows * cols }).map((_, idx) => {
+            ? Array.from({ length: MAX_ROWS * cols }).map((_, idx) => {
                 const col = idx % cols;
                 const row = Math.floor(idx / cols);
                 return (
@@ -715,6 +885,7 @@ export function MiniPlayground() {
         <DragOverlay
           adjustScale={false}
           dropAnimation={null}
+          modifiers={dragModifiers}
           style={
             activeCardRect
               ? { width: activeCardRect.width, height: activeCardRect.height }
