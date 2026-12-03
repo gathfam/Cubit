@@ -39,3 +39,15 @@
 
 - [x] **Step 1:** Jalankan `pnpm exec tsc --noEmit` dan `pnpm lint` (tanpa `next build`).
 - [x] **Step 2:** Commit perubahan ke branch `feat/main_page`.
+
+---
+
+### Task 4: Tangkapan Layar Halaman Asli
+
+**Files & Symbols:**
+- Create: `public/showcase/nadiakarya.png`, `public/showcase/rakadev.png`, `public/showcase/dimaslens.png`
+- Modify: `src/lib/data/showcase-profiles.ts` (`screenshotSrc`, baris ke-3 item grid)
+- Modify: `src/components/landing/showcase-section.tsx` (`ShowcaseSection` memakai `next/image` alih-alih `MiniShowcasePreview`)
+
+- [x] **Step 1:** Lengkapi ke-3 profil dummy dengan baris ke-3 penuh dan ambil tangkapan layar asli halaman `/nadiakarya`, `/rakadev`, dan `/dimaslens` lewat Playwright.
+- [x] **Step 2:** Tampilkan tangkapan layar PNG asli di dalam `ShowcaseSection` dengan rasio `aspect-[16/9]` dan animasi zoom hover halus.

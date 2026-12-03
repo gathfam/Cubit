@@ -1,108 +1,17 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { SHOWCASE_ENTRIES, type ShowcaseEntry } from "@/lib/data/showcase-profiles";
-import type { SocialPlatform } from "@/types/bento";
-import { cn } from "@/lib/utils";
+import { SHOWCASE_ENTRIES } from "@/lib/data/showcase-profiles";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowUpRight01Icon,
-  GithubIcon,
-  InstagramIcon,
-  Link01Icon,
-  Linkedin02Icon,
-  NewTwitterIcon,
-  YoutubeIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
-
-const MINI_SOCIAL_META: Record<
-  SocialPlatform,
-  { icon: typeof GithubIcon; badgeClass: string }
-> = {
-  github: { icon: GithubIcon, badgeClass: "bg-zinc-900 text-white" },
-  linkedin: { icon: Linkedin02Icon, badgeClass: "bg-[#0A66C2] text-white" },
-  instagram: {
-    icon: InstagramIcon,
-    badgeClass:
-      "bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white",
-  },
-  twitter: { icon: NewTwitterIcon, badgeClass: "bg-black text-white" },
-  youtube: { icon: YoutubeIcon, badgeClass: "bg-[#FF0000] text-white" },
-  custom: {
-    icon: Link01Icon,
-    badgeClass: "bg-zinc-100 text-zinc-900 border border-black/10",
-  },
-};
-
-function MiniShowcasePreview({ entry }: { entry: ShowcaseEntry }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="grid h-[94px] grid-cols-4 grid-rows-2 gap-1.5 rounded-2xl border border-black/8 bg-[#FCFCFD] p-2"
-    >
-      {entry.items.map((item) => {
-        const gridStyle =
-          item.content.grid_x !== undefined &&
-          item.content.grid_y !== undefined
-            ? {
-                gridColumn: `${item.content.grid_x + 1} / span ${item.col_span}`,
-                gridRow: `${item.content.grid_y + 1} / span ${item.row_span}`,
-              }
-            : undefined;
-
-        if (item.type === "text") {
-          return (
-            <div
-              key={item.id}
-              style={{
-                ...gridStyle,
-                backgroundColor: item.content.bg_color ?? "#FFFFFF",
-              }}
-              className="flex flex-col justify-center gap-1 overflow-hidden rounded-lg border border-black/8 p-1.5"
-            >
-              <span className="h-1.5 w-3/4 rounded-full bg-[#171717]/75" />
-              {item.content.body ? (
-                <span className="h-1 w-1/2 rounded-full bg-[#171717]/30" />
-              ) : null}
-            </div>
-          );
-        }
-
-        if (item.type === "social") {
-          const meta = MINI_SOCIAL_META[item.content.platform];
-          return (
-            <div
-              key={item.id}
-              style={gridStyle}
-              className="flex items-center gap-1.5 overflow-hidden rounded-lg border border-black/8 bg-white p-1.5"
-            >
-              <span
-                className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-md",
-                  meta.badgeClass,
-                )}
-              >
-                <HugeiconsIcon icon={meta.icon} className="size-3" />
-              </span>
-              {item.col_span === 2 ? (
-                <span className="h-1.5 w-10 rounded-full bg-[#171717]/65" />
-              ) : null}
-            </div>
-          );
-        }
-
-        return null;
-      })}
-    </div>
-  );
-}
 
 export function ShowcaseSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -191,7 +100,15 @@ export function ShowcaseSection() {
                 </span>
               </div>
 
-              <MiniShowcasePreview entry={entry} />
+              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-black/8 bg-[#FCFCFD]">
+                <Image
+                  src={entry.screenshotSrc}
+                  alt={`Tangkapan layar halaman ${name}`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-cover object-top transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
+                />
+              </div>
 
               <div className="flex flex-col gap-1.5">
                 <p className="line-clamp-2 text-xs leading-relaxed text-[#171717]/75">
